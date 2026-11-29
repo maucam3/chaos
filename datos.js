@@ -17,6 +17,14 @@ const DATOS = {
     2: { nombre: "Medio", golpe: 12, probabilidad: 33, color: "#f2a71b" },
     3: { nombre: "Grave", golpe: 18, probabilidad: 12, color: "#e2483d" },
   },
+  // Desastres naturales: tienen su propio nivel de destrucción y pegan a varios sectores (danos).
+  // prob_desastre: % de que el problema del día sea un desastre en vez de un problema normal.
+  prob_desastre: 20,
+  destruccion: {
+    1: { nombre: "Daños menores", probabilidad: 60, color: "#8a6d3b" },
+    2: { nombre: "Destrucción fuerte", probabilidad: 30, color: "#b5541c" },
+    3: { nombre: "Catástrofe", probabilidad: 10, color: "#6b1d1d" },
+  },
   problemas: [
     // ---------- NIVEL 1 · LEVE ----------
     { id: "basura", nivel: 1, titulo: "Basura en las calles", icono: "🗑️", sector: "ambiente",
@@ -128,19 +136,73 @@ const DATOS = {
         { nombre: "Clases en Línea", texto: "Clases desde casa mientras pasa el brote.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 8, sen: 3, pres: 14 }, efecto: { salud: 13, educacion: -4 } },
         { nombre: "Convenio de Vacunas con Otro País", texto: "Los convenios con otros países solo los aprueba el Senado.", propone: ["sen"], tipo: "senado", costo: { dip: 0, sen: 8, pres: 0 }, efecto: { salud: 18 } },
       ] },
-    { id: "inundacion", nivel: 3, titulo: "Inundación", icono: "🌊", sector: "transporte",
-      texto: "Llovió muchísimo y varias colonias quedaron bajo el agua.",
-      leyes: [
-        { nombre: "Fondo para Desastres", texto: "Dinero rápido para limpiar y reparar.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 12, sen: 4, pres: 34 }, efecto: { transporte: 20, salud: 4, economia: -4 } },
-        { nombre: "Drenaje Nuevo", texto: "Tubos más grandes para que el agua se vaya.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 10, sen: 3, pres: 24 }, efecto: { transporte: 15, ambiente: 4 } },
-        { nombre: "Dejar Entrar Ayuda de Otro País", texto: "El Senado deja que soldados de otro país vengan a ayudar.", propone: ["sen"], tipo: "senado", costo: { dip: 0, sen: 8, pres: 0 }, efecto: { transporte: 16, seguridad: 3 } },
-      ] },
     { id: "crisis", nivel: 3, titulo: "Crisis de dinero", icono: "💸", sector: "economia",
       texto: "Todo subió de precio y a la gente ya no le alcanza.",
       leyes: [
         { nombre: "Precios Justos", texto: "Precio máximo para la comida básica.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 11, sen: 4, pres: 26 }, efecto: { economia: 18, salud: 3 } },
         { nombre: "Menos Impuestos a Familias", texto: "Las familias pagan menos impuestos un tiempo.", propone: ["pres", "dip"], tipo: "diputados", costo: { dip: 13, sen: 4, pres: 12 }, efecto: { economia: 20, educacion: -3 } },
         { nombre: "Apoyo a Familias", texto: "Un apoyo de dinero cada mes a las familias.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 10, sen: 4, pres: 36 }, efecto: { economia: 16, salud: 4, educacion: 2 } },
+      ] },
+  ],
+  desastres: [
+    // ---------- DESTRUCCIÓN 1 · DAÑOS MENORES ----------
+    { id: "granizo", desastre: true, nivel: 1, titulo: "Granizada", icono: "🌨️", sector: "transporte",
+      texto: "Cayó granizo enorme: coches golpeados y coladeras tapadas.", danos: { transporte: 7, ambiente: 3 },
+      leyes: [
+        { nombre: "Limpieza de Coladeras", texto: "Destapar coladeras antes de cada temporada de lluvias.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 5, sen: 2, pres: 14 }, efecto: { transporte: 9, ambiente: 3 } },
+        { nombre: "Alerta del Clima en el Cel", texto: "Avisar al cel de todos cuando venga una tormenta.", propone: ["pres", "sen"], tipo: "normal", costo: { dip: 4, sen: 2, pres: 10 }, efecto: { transporte: 6, seguridad: 2 } },
+        { nombre: "Techos para Paradas de Camión", texto: "Techos fuertes en las paradas.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 5, sen: 2, pres: 8 }, efecto: { transporte: 7 } },
+      ] },
+    { id: "incendio", desastre: true, nivel: 1, titulo: "Incendio en el cerro", icono: "🔥", sector: "ambiente",
+      texto: "Se quemó el bosque del cerro y el humo llega a la ciudad.", danos: { ambiente: 7, salud: 3 },
+      leyes: [
+        { nombre: "Más Bomberos Forestales", texto: "Contratar y equipar brigadas contra incendios.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 6, sen: 2, pres: 16 }, efecto: { ambiente: 9, salud: 2 } },
+        { nombre: "Reforestar el Cerro", texto: "Plantar árboles donde se quemó.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 5, sen: 2, pres: 10 }, efecto: { ambiente: 10 } },
+        { nombre: "Prohibido Hacer Fogatas", texto: "Multa por hacer fogatas en temporada seca.", propone: ["dip"], tipo: "normal", costo: { dip: 4, sen: 2, pres: 4 }, efecto: { ambiente: 6, seguridad: 1 } },
+      ] },
+    { id: "temblor", desastre: true, nivel: 1, titulo: "Temblor pequeño", icono: "📳", sector: "educacion",
+      texto: "Tembló poquito, pero algunas escuelas quedaron cuarteadas.", danos: { educacion: 7, seguridad: 3 },
+      leyes: [
+        { nombre: "Revisar Escuelas", texto: "Ingenieros revisan que las escuelas sean seguras.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 6, sen: 2, pres: 14 }, efecto: { educacion: 9, seguridad: 2 } },
+        { nombre: "Simulacros Cada Mes", texto: "Practicar qué hacer si tiembla.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 4, sen: 2, pres: 6 }, efecto: { seguridad: 5, educacion: 4 } },
+        { nombre: "Alarma Sísmica en Escuelas", texto: "Bocinas que avisan antes de que llegue el temblor.", propone: ["pres", "sen"], tipo: "normal", costo: { dip: 5, sen: 2, pres: 12 }, efecto: { educacion: 6, seguridad: 4 } },
+      ] },
+    // ---------- DESTRUCCIÓN 2 · DESTRUCCIÓN FUERTE ----------
+    { id: "inundacion", desastre: true, nivel: 2, titulo: "Inundación", icono: "🌊", sector: "transporte",
+      texto: "Llovió muchísimo y varias colonias quedaron bajo el agua.", danos: { transporte: 9, salud: 4, economia: 3 },
+      leyes: [
+        { nombre: "Fondo para Desastres", texto: "Dinero guardado para limpiar y reparar rápido.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 9, sen: 3, pres: 26 }, efecto: { transporte: 12, salud: 4, economia: 2 } },
+        { nombre: "Drenaje Nuevo", texto: "Tubos más grandes para que el agua se vaya.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 8, sen: 3, pres: 18 }, efecto: { transporte: 12, ambiente: 3 } },
+        { nombre: "No Construir Junto al Río", texto: "Prohibido hacer casas donde siempre se inunda.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 7, sen: 3, pres: 10 }, efecto: { transporte: 7, salud: 4, economia: -2 } },
+      ] },
+    { id: "sequia", desastre: true, nivel: 2, titulo: "Sequía", icono: "🏜️", sector: "ambiente",
+      texto: "No ha llovido en meses: falta agua y se secan las cosechas.", danos: { ambiente: 8, economia: 5, salud: 3 },
+      leyes: [
+        { nombre: "Cuidar el Agua", texto: "Multas por desperdiciar agua y tandeo justo.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 8, sen: 3, pres: 18 }, efecto: { ambiente: 10, salud: 4 } },
+        { nombre: "Apoyo a Campesinos", texto: "Dinero para los que perdieron su cosecha.", propone: ["pres", "dip"], tipo: "diputados", costo: { dip: 10, sen: 3, pres: 12 }, efecto: { economia: 10, ambiente: 3 } },
+        { nombre: "Comprar Agua a Otro País", texto: "Un tratado de agua con otro país: lo aprueba solo el Senado.", propone: ["sen"], tipo: "senado", costo: { dip: 0, sen: 7, pres: 0 }, efecto: { ambiente: 9, salud: 3 } },
+      ] },
+    { id: "deslave", desastre: true, nivel: 2, titulo: "Deslave", icono: "⛰️", sector: "seguridad",
+      texto: "Se vino abajo un cerro y tapó casas y carreteras.", danos: { seguridad: 8, transporte: 5, salud: 3 },
+      leyes: [
+        { nombre: "Rescate y Albergues", texto: "Rescatistas y lugares para dormir a quien perdió su casa.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 9, sen: 3, pres: 22 }, efecto: { seguridad: 11, salud: 4 } },
+        { nombre: "Mapa de Zonas de Riesgo", texto: "Marcar dónde es peligroso vivir y mover a esas familias.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 8, sen: 3, pres: 14 }, efecto: { seguridad: 10, transporte: 3 } },
+        { nombre: "Reabrir Carreteras", texto: "Máquinas para quitar la tierra del camino.", propone: ["pres", "sen"], tipo: "normal", costo: { dip: 7, sen: 3, pres: 20 }, efecto: { transporte: 9, economia: 3 } },
+      ] },
+    // ---------- DESTRUCCIÓN 3 · CATÁSTROFE ----------
+    { id: "terremoto", desastre: true, nivel: 3, titulo: "Terremoto", icono: "🏚️", sector: "seguridad",
+      texto: "Un terremoto muy fuerte tiró edificios. Hay heridos y calles rotas.", danos: { seguridad: 11, salud: 7, transporte: 5, educacion: 4 },
+      leyes: [
+        { nombre: "Declarar Zona de Desastre", texto: "Llega dinero y ayuda de todo el país.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 12, sen: 4, pres: 34 }, efecto: { seguridad: 14, salud: 6, transporte: 6 } },
+        { nombre: "Reglas para Construir Seguro", texto: "Los edificios nuevos tienen que aguantar terremotos.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 11, sen: 4, pres: 20 }, efecto: { seguridad: 12, educacion: 5, economia: -3 } },
+        { nombre: "Rescatistas de Otro País", texto: "El Senado deja entrar a rescatistas y soldados extranjeros.", propone: ["sen"], tipo: "senado", costo: { dip: 0, sen: 10, pres: 0 }, efecto: { seguridad: 12, salud: 6 } },
+      ] },
+    { id: "huracan", desastre: true, nivel: 3, titulo: "Huracán", icono: "🌀", sector: "economia",
+      texto: "Un huracán destruyó negocios, árboles y luz en media ciudad.", danos: { economia: 11, ambiente: 6, transporte: 6, salud: 4 },
+      leyes: [
+        { nombre: "Reconstruir Negocios", texto: "Préstamos baratos para volver a abrir.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 12, sen: 4, pres: 32 }, efecto: { economia: 14, transporte: 5 } },
+        { nombre: "Impuesto Solidario", texto: "Un impuesto temporal para reconstruir. Empieza en Diputados.", propone: ["pres", "dip"], tipo: "diputados", costo: { dip: 14, sen: 4, pres: 14 }, efecto: { economia: 10, transporte: 7, ambiente: 4, salud: 2 } },
+        { nombre: "Refugios Anti-Huracán", texto: "Edificios fuertes para resguardar a la gente.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 11, sen: 4, pres: 24 }, efecto: { salud: 8, economia: 6, ambiente: 3 } },
       ] },
   ],
 };

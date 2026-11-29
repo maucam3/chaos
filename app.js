@@ -169,13 +169,13 @@ function ciudadSVG(g) {
 }
 
 function ciudad(e) {
-  const golpe = e.problema && e.problema.sector;
+  const golpe = e.problema ? Object.keys(e.problema.danos || { [e.problema.sector]: 1 }) : [];
   return h("div", { class: "card ciudad" },
     h("div", { html: ciudadSVG(Motor.general(e)) }),
     h("div", { class: "sectores" }, Object.entries(SECT).map(([k, s]) => {
       const v = e.sectores[k];
       const cambio = e.resultado && e.resultado.cambios && e.resultado.cambios[k];
-      return h("div", { class: "sector" + (k === golpe && !["resultado", "fin"].includes(e.fase) ? " golpe" : "") },
+      return h("div", { class: "sector" + (golpe.includes(k) && !["resultado", "fin"].includes(e.fase) ? " golpe" : "") },
         h("div", { class: "ic" }, s.icono), h("div", { class: "n" }, s.nombre),
         h("div", { class: "medidor" }, h("i", { style: `width:${v}%;background:${colorFeliz(v)}` })),
         h("div", { class: "v" }, v, cambio ? h("span", { style: `color:${cambio > 0 ? "#1f7a45" : "#e2483d"}` }, ` ${cambio > 0 ? "+" : ""}${cambio}`) : null));
@@ -213,19 +213,26 @@ function efectos(ef) {
     h("span", { class: "efecto " + (v > 0 ? "mas" : "menos") }, `${SECT[k].icono} ${v > 0 ? "+" : ""}${v}`)));
 }
 
-function etiquetaNivel(nivel) {
+function etiquetaNivel(nivel, desastre) {
+  if (desastre) {
+    const d = DATOS.destruccion[nivel];
+    return h("span", { class: "nivel", style: `background:${d.color}` }, `${"💥".repeat(nivel)} Destrucción ${nivel} · ${d.nombre}`);
+  }
   const n = DATOS.niveles[nivel];
   return h("span", { class: "nivel", style: `background:${n.color};${nivel == 2 ? "color:#1d2a33" : ""}` },
     `${"⚠️".repeat(nivel)} Nivel ${nivel} · ${n.nombre}`);
 }
+const nombreNivel = (nivel, desastre) => desastre ? DATOS.destruccion[nivel].nombre : DATOS.niveles[nivel].nombre;
 
 function problema(e) {
   const p = e.problema;
-  return h("div", { class: "card problema-card" + (p.nivel == 3 ? " grave" : "") }, h("div", { class: "problema" },
+  const danos = p.danos || { [p.sector]: p.golpe };
+  return h("div", { class: "card problema-card" + (p.nivel == 3 ? " grave" : "") + (p.desastre ? " desastre" : "") }, h("div", { class: "problema" },
     h("div", { class: "ic" }, p.icono),
-    h("div", {}, etiquetaNivel(p.nivel),
+    h("div", {}, p.desastre ? h("div", { class: "aviso-desastre" }, "🌪️ ¡Desastre natural!") : null,
+      etiquetaNivel(p.nivel, p.desastre),
       h("h2", { style: "margin-top:4px" }, p.titulo), h("div", { class: "chico" }, p.texto),
-      h("div", { class: "golpe-txt" }, `${SECT[p.sector].icono} ${SECT[p.sector].nombre} −${p.golpe}`))));
+      h("div", { class: "golpe-txt" }, Object.entries(danos).map(([k, v]) => h("span", { class: "dano" }, `${SECT[k].icono} ${SECT[k].nombre} −${v}`))))));
 }
 
 function nivelCalidad(n, min) { const r = min ? n / min : 1; return r >= 1.5 ? 3 : r >= 1.25 ? 2 : 1; }
@@ -375,7 +382,7 @@ function finalPartida(e) {
     h("div", { class: "card" }, h("h2", {}, "Leyes de la partida"),
       e.historial.map(x => h("p", { style: "margin:6px 0" }, `Día ${x.dia}: ${x.ok ? "✅" : "❌"} ${x.ley || "Sin ley"}`,
         x.calidad ? h("span", { class: "chico" }, ` · ${x.calidad}`) : null,
-        h("div", { class: "chico" }, `${x.problema} · ${DATOS.niveles[x.nivel].nombre}`)))),
+        h("div", { class: "chico" }, `${x.desastre ? "🌪️ " : ""}${x.problema} · ${nombreNivel(x.nivel, x.desastre)}`)))),
     h("button", { class: "btn", onclick: () => { est = null; guardar(); pintar(); window.scrollTo(0, 0); } }, "🏠 Nueva partida"),
   ];
 }

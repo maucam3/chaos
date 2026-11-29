@@ -131,6 +131,7 @@ const Tutorial = (() => {
           h("li", {}, "🏛️ Algunas leyes solo las aprueba el Senado (tratos con otros países, emergencias)."),
           h("li", {}, "💰 Las leyes de impuestos siempre empiezan en Diputados."),
           h("li", {}, "⚠️ Problemas leves, medios y graves. Los graves salen poco pero pegan fuerte."),
+          h("li", {}, "🌪️ A veces llega un desastre natural (sismo, huracán…). Tiene nivel de destrucción y pega a varios sectores."),
           h("li", {}, "🪙 Si se gastan todo hoy, mañana no les va a alcanzar."))),
       h("div", { class: "botones" },
         h("button", { class: "btn", onclick: salir }, "🏛️ Jugar una partida de verdad"),

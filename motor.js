@@ -32,16 +32,23 @@ const Motor = (() => {
     return s;
   }
 
-  // Escoge el problema del día: primero el nivel (leve sale más, grave sale menos), luego uno de ese nivel
-  // que no haya salido hace poco.
+  // Sortea una clave según su "probabilidad" (ej. niveles o destrucción).
+  function sortear(tabla) {
+    const filas = Object.entries(tabla);
+    let r = Math.random() * filas.reduce((a, [, n]) => a + n.probabilidad, 0);
+    for (const [k, n] of filas) { if (r < n.probabilidad) return k; r -= n.probabilidad; }
+    return filas[0][0];
+  }
+
+  // Escoge el problema del día. A veces es un desastre natural (con su nivel de destrucción);
+  // si no, un problema normal (leve sale más, grave sale menos). Evita los que salieron hace poco.
   function elegirProblema(s) {
-    if (s.fijo) { const p = DATOS.problemas.find(x => x.id === s.fijo); s.fijo = null; if (p) return p; }
-    const niveles = Object.entries(DATOS.niveles);
-    let r = Math.random() * niveles.reduce((a, [, n]) => a + n.probabilidad, 0);
-    let nivel = niveles[0][0];
-    for (const [k, n] of niveles) { if (r < n.probabilidad) { nivel = k; break; } r -= n.probabilidad; }
-    let opciones = DATOS.problemas.filter(p => String(p.nivel) === nivel && !s.recientes.includes(p.id));
-    if (!opciones.length) opciones = DATOS.problemas.filter(p => !s.recientes.includes(p.id));
+    if (s.fijo) { const p = [...DATOS.problemas, ...DATOS.desastres].find(x => x.id === s.fijo); s.fijo = null; if (p) { s.recientes = [p.id]; return p; } }
+    const desastre = Math.random() * 100 < DATOS.prob_desastre;
+    const lista = desastre ? DATOS.desastres : DATOS.problemas;
+    const nivel = sortear(desastre ? DATOS.destruccion : DATOS.niveles);
+    let opciones = lista.filter(p => String(p.nivel) === nivel && !s.recientes.includes(p.id));
+    if (!opciones.length) opciones = lista.filter(p => !s.recientes.includes(p.id));
     const p = opciones[Math.floor(Math.random() * opciones.length)];
     s.recientes = [...s.recientes, p.id].slice(-5);
     return p;
@@ -50,14 +57,18 @@ const Motor = (() => {
   function empezarDia(s) {
     s.dia += 1;
     const p = elegirProblema(s);
-    const golpe = DATOS.niveles[p.nivel].golpe;
-    s.problema = { ...p, golpe };
+    // Un problema normal pega a un sector; un desastre pega a varios (danos).
+    const danos = p.danos || { [p.sector]: DATOS.niveles[p.nivel].golpe };
+    const golpe = Object.values(danos).reduce((a, b) => a + b, 0);
+    s.problema = { ...p, danos, golpe };
     for (const k in s.sectores) s.sectores[k] = recortar(s.sectores[k] - DESGASTE_DIARIO);
-    s.sectores[p.sector] = recortar(s.sectores[p.sector] - golpe);
+    for (const k in danos) s.sectores[k] = recortar(s.sectores[k] - danos[k]);
     s.proponente = ORDEN[(s.dia - 1) % 3];
     s.ley = null; s.tramite = null; s.resultado = null;
     s.fase = "proponer";
-    log(s, `Día ${s.dia}: ${p.titulo} (${DATOS.niveles[p.nivel].nombre}). ${DATOS.sectores[p.sector].nombre} baja ${golpe}.`);
+    const nivelTxt = p.desastre ? DATOS.destruccion[p.nivel].nombre : DATOS.niveles[p.nivel].nombre;
+    log(s, `Día ${s.dia}: ${p.desastre ? "🌪️ " : ""}${p.titulo} (${nivelTxt}). ` +
+      Object.entries(danos).map(([k, v]) => `${DATOS.sectores[k].nombre} −${v}`).join(", ") + ".");
     revisarCrisis(s);
   }
 
@@ -79,7 +90,7 @@ const Motor = (() => {
     s.sectores[p.sector] = recortar(s.sectores[p.sector] - CASTIGO_FALLA);
     s.stats.fallidas += 1;
     s.resultado = { ok: false, motivo, ley: s.ley && s.ley.nombre, cambios: { [p.sector]: -CASTIGO_FALLA } };
-    s.historial.push({ dia: s.dia, problema: p.titulo, nivel: p.nivel, ley: s.ley && s.ley.nombre, ok: false });
+    s.historial.push({ dia: s.dia, problema: p.titulo, nivel: p.nivel, desastre: !!p.desastre, ley: s.ley && s.ley.nombre, ok: false });
     s.fase = "resultado";
     log(s, `La ley no pasó: ${motivo}`);
     revisarCrisis(s);
@@ -103,7 +114,7 @@ const Motor = (() => {
     }
     s.stats.aprobadas += 1;
     s.resultado = { ok: true, ley: s.ley.nombre, calidad, razon: Math.round(razon * 100) / 100, cambios };
-    s.historial.push({ dia: s.dia, problema: s.problema.titulo, nivel: s.problema.nivel, ley: s.ley.nombre, ok: true, calidad });
+    s.historial.push({ dia: s.dia, problema: s.problema.titulo, nivel: s.problema.nivel, desastre: !!s.problema.desastre, ley: s.ley.nombre, ok: true, calidad });
     s.fase = "resultado";
     log(s, `${s.ley.nombre} ${s.ley.tipo === "senado" ? "aprobada por el Senado" : "publicada"}. Calidad: ${calidad}.`);
     revisarCrisis(s);
