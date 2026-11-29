@@ -383,12 +383,23 @@ function pintar() {
 }
 
 // ---------- instalar como app ----------
-let avisoInstalar = null;   // el evento que Chrome da cuando se puede instalar
 let verPasos = false;
+const UA = navigator.userAgent;
 const yaInstalada = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-const esIPhone = /iphone|ipad|ipod/i.test(navigator.userAgent);
-addEventListener("beforeinstallprompt", ev => { ev.preventDefault(); avisoInstalar = ev; if (!est || !est.ui || !est.ui.enJuego) pintar(); });
-addEventListener("appinstalled", () => { avisoInstalar = null; aviso("¡Listo! CHAOS ya está en tus apps."); pintar(); });
+const esIPhone = /iphone|ipad|ipod/i.test(UA);
+const esAndroid = /android/i.test(UA);
+// Navegadores de Android que no dejan instalar páginas como app (Xiaomi, Opera, UC, Huawei, Vivo, Oppo, Firefox, Facebook, Instagram…)
+const navegadorSinInstalar = esAndroid && /MiuiBrowser|XiaoMi|OPR|Opera|UCBrowser|HuaweiBrowser|VivoBrowser|HeyTapBrowser|OppoBrowser|Firefox|FBAN|FBAV|Instagram|; wv\)/i.test(UA);
+addEventListener("chaos-instalable", () => { if (!est || !est.ui || !est.ui.enJuego) pintar(); });
+addEventListener("appinstalled", () => { window.__instalar = null; aviso("¡Listo! CHAOS ya está en tus apps."); pintar(); });
+
+// Abre esta misma página en Chrome (Android). Si no tiene Chrome, lo manda a descargarlo.
+function abrirEnChrome() {
+  const url = location.href.replace(/#.*$/, "");
+  const sinProtocolo = url.replace(/^https?:\/\//, "");
+  const respaldo = encodeURIComponent("https://play.google.com/store/apps/details?id=com.android.chrome");
+  location.href = `intent://${sinProtocolo}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${respaldo};end`;
+}
 
 function tarjetaInstalar() {
   if (yaInstalada() || location.protocol === "file:") return null;
@@ -397,13 +408,16 @@ function tarjetaInstalar() {
     : ["Toca los tres puntos ⋮ (arriba a la derecha).", "Toca \"Instalar y crear acceso directo\" (o \"Instalar app\").", "Elige \"Instalar\" y abre CHAOS desde su ícono."];
   return [
     h("button", { class: "btn azul", style: "margin-bottom:14px", onclick: async () => {
-      if (avisoInstalar) {                       // Chrome dio permiso: abre su ventana de instalar
-        avisoInstalar.prompt();
-        const r = await avisoInstalar.userChoice;
-        if (r.outcome === "accepted") avisoInstalar = null;
-      } else verPasos = !verPasos;              // si no, muestra los pasos
+      if (window.__instalar) {                   // Chrome dio permiso: abre su ventana de instalar
+        window.__instalar.prompt();
+        const r = await window.__instalar.userChoice;
+        if (r.outcome === "accepted") window.__instalar = null;
+      } else if (navegadorSinInstalar) {         // este navegador no deja: se abre en Chrome
+        aviso("Abriendo en Chrome… ahí vuelve a tocar \"Instalar app\".");
+        abrirEnChrome();
+      } else verPasos = !verPasos;              // Chrome todavía no da permiso: muestra los pasos
       pintar();
-    } }, "📲 Instalar app"),
+    } }, navegadorSinInstalar && !window.__instalar ? "📲 Instalar app (se abre en Chrome)" : "📲 Instalar app"),
     verPasos ? h("div", { class: "card instalar" }, h("h3", {}, "Así se instala:"),
       h("ol", { style: "margin:6px 0 0;padding-left:22px" }, pasos.map(p => h("li", {}, p))),
       h("div", { class: "chico", style: "margin-top:6px" }, "Queda con su ícono, se abre en pantalla completa y funciona sin internet.")) : null,

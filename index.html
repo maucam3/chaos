@@ -11,6 +11,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="estilo.css">
+<script>
+  // Guarda el permiso de instalar de Chrome desde el primer momento, para no perderlo.
+  window.__instalar = null;
+  addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.__instalar = e; dispatchEvent(new Event("chaos-instalable")); });
+</script>
 </head>
 <body>
 <div id="app"></div>
