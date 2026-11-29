@@ -16,9 +16,10 @@ const Motor = (() => {
   const minimo = (s, cam, doble = false) => { const b = s.ley.costo[cam]; return doble ? Math.ceil(b * 1.5) : b; };
   const log = (s, texto) => { s.bitacora.push({ dia: s.dia, texto }); s.bitacora = s.bitacora.slice(-40); };
 
-  function nueva(dias, nombres = {}) {
+  // opciones.problema: id de un problema fijo (lo usa el tutorial)
+  function nueva(dias, nombres = {}, opciones = {}) {
     const s = {
-      dias, dia: 0, fase: "inicio",
+      dias, dia: 0, fase: "inicio", fijo: opciones.problema || null,
       nombres: { pres: nombres.pres || "", dip: nombres.dip || "", sen: nombres.sen || "" },
       monedas: { ...MAXIMO },
       sectores: Object.fromEntries(Object.keys(DATOS.sectores).map(k => [k, INICIO_SECTOR])),
@@ -34,6 +35,7 @@ const Motor = (() => {
   // Escoge el problema del día: primero el nivel (leve sale más, grave sale menos), luego uno de ese nivel
   // que no haya salido hace poco.
   function elegirProblema(s) {
+    if (s.fijo) { const p = DATOS.problemas.find(x => x.id === s.fijo); s.fijo = null; if (p) return p; }
     const niveles = Object.entries(DATOS.niveles);
     let r = Math.random() * niveles.reduce((a, [, n]) => a + n.probabilidad, 0);
     let nivel = niveles[0][0];

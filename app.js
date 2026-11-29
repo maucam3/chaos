@@ -8,7 +8,7 @@ const ROL = {
           trabajo: ["Propone leyes.", "Vota las leyes. Algunas solo las puede aprobar el Senado (tratos con otros países y emergencias)."] },
 };
 const ORDEN_ROLES = ["pres", "dip", "sen"];
-const DIAS = [5, 7, 10];
+const DIAS = [5, 10, 15, 20, 25, 30];
 const FINALES = {
   ejemplar: { ic: "🏆", t: "Ciudad ejemplar", d: "¡La ciudad está feliz al máximo! Hicieron un gran equipo." },
   feliz:    { ic: "😄", t: "Ciudad feliz", d: "La gente está contenta, aunque no llegaron al máximo." },
@@ -21,7 +21,7 @@ const SECT = DATOS.sectores;
 const CLAVE = "chaos_partida";
 
 let est = cargar();          // la partida guardada (est.ui guarda cosas de pantalla)
-let diasElegidos = 7, borrador = {};
+let diasElegidos = 10, borrador = {};
 
 const $ = s => document.querySelector(s);
 const h = (tag, props = {}, ...hijos) => {
@@ -60,7 +60,7 @@ const estiloRol = r => `background:${ROL[r].color};color:${ROL[r].tinta}`;
 
 // ---------- portada ----------
 function portada() {
-  const guardada = est && est.fase !== "fin" ? est : null;
+  const guardada = est && est.fase !== "fin" && !est.tutorial ? est : null;
   const campos = Object.fromEntries(ORDEN_ROLES.map(r => [r, h("input", { class: "campo", maxLength: 14,
     placeholder: `${ROL[r].ic} ${ROL[r].n}: nombre (opcional)` })]));
   const chips = h("div", { class: "chips" }, DIAS.map(d => h("button", { class: "chip" + (d === diasElegidos ? " si" : ""),
@@ -71,6 +71,13 @@ function portada() {
       h("h1", {}, "CHAOS"),
       h("p", {}, "Hagan leyes para que la ciudad sea feliz… antes de que llegue el caos.")),
     tarjetaInstalar(),
+    h("div", { class: "card tutorial-card" },
+      h("h3", {}, "🎓 ¿Primera vez?"),
+      h("div", { class: "chico", style: "margin-bottom:8px" }, "Juega un día de prueba. El juego te dice qué hacer paso por paso (3 minutos)."),
+      h("button", { class: "btn naranja", onclick: () => {
+        if (guardada && !confirm("Se va a borrar la partida guardada. ¿Hacer el tutorial?")) return;
+        Tutorial.empezar();
+      } }, "🎓 Tutorial")),
     guardada ? h("div", { class: "card" },
       h("h3", {}, "Partida guardada"), h("div", { class: "chico", style: "margin-bottom:8px" }, `Día ${guardada.dia} de ${guardada.dias}`),
       h("button", { class: "btn naranja", onclick: () => { est.ui.enMano = null; est.ui.enJuego = true; guardar(); pintar(); } }, "▶ Seguir jugando")) : null,
@@ -376,10 +383,11 @@ function finalPartida(e) {
 function pintar() {
   let vista;
   if (!est || !est.ui || !est.ui.enJuego) vista = portada();
-  else if (est.fase === "fin") vista = finalPartida(est);
+  else if (est.fase === "fin") vista = est.tutorial ? Tutorial.final() : finalPartida(est);
   else if (!est.ui.vioRoles) vista = quienEsQuien();
   else vista = juego(est);
   $("#app").replaceChildren(...[vista].flat(3).filter(Boolean));
+  Tutorial.despues();   // en el tutorial: pone el globo de ayuda y apaga los botones que no tocan
 }
 
 // ---------- instalar como app ----------
