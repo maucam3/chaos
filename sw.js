@@ -1,5 +1,5 @@
 // Guarda el juego en el cel para que funcione sin internet.
-const CACHE = "chaos-v4";
+const CACHE = "chaos-v5";
 const ARCHIVOS = ["./", "index.html", "estilo.css", "datos.js", "motor.js", "app.js", "icono.svg", "icono-192.png", "icono-512.png", "icono-maskable.png", "manifest.webmanifest"];
 
 self.addEventListener("install", e => {

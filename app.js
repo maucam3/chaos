@@ -382,21 +382,25 @@ const esIPhone = /iphone|ipad|ipod/i.test(navigator.userAgent);
 addEventListener("beforeinstallprompt", ev => { ev.preventDefault(); avisoInstalar = ev; if (!est || !est.ui || !est.ui.enJuego) pintar(); });
 addEventListener("appinstalled", () => { avisoInstalar = null; aviso("¡Listo! CHAOS ya está en tus apps."); pintar(); });
 
+let verPasos = false;
 function tarjetaInstalar() {
   if (yaInstalada() || location.protocol === "file:") return null;
   const pasos = esIPhone
-    ? "En Safari: toca Compartir (el cuadrito con flecha) → \"Agregar a pantalla de inicio\"."
-    : "Si no funciona el botón: toca ⋮ arriba a la derecha → \"Instalar app\" o \"Agregar a la pantalla principal\".";
-  return h("div", { class: "card instalar" },
-    h("h3", {}, "📲 Instálalo como app"),
-    h("div", { class: "chico", style: "margin-bottom:8px" }, "Queda con su ícono en tu cel, se abre en pantalla completa y funciona sin internet."),
-    avisoInstalar ? h("button", { class: "btn azul", onclick: async () => {
-      avisoInstalar.prompt();
-      const r = await avisoInstalar.userChoice;
-      if (r.outcome === "accepted") avisoInstalar = null;
+    ? ["Toca Compartir (el cuadrito con flecha, abajo).", "Toca \"Agregar a pantalla de inicio\".", "Abre CHAOS desde su ícono."]
+    : ["Toca los tres puntos ⋮ (arriba a la derecha).", "Toca \"Instalar y crear acceso directo\" (o \"Instalar app\").", "Elige \"Instalar\" y abre CHAOS desde su ícono."];
+  return [
+    h("button", { class: "btn azul", style: "margin-bottom:14px", onclick: async () => {
+      if (avisoInstalar) {                       // Chrome dio permiso: abre su ventana de instalar
+        avisoInstalar.prompt();
+        const r = await avisoInstalar.userChoice;
+        if (r.outcome === "accepted") avisoInstalar = null;
+      } else verPasos = !verPasos;              // si no, muestra los pasos
       pintar();
-    } }, "📲 Instalar app") : null,
-    h("div", { class: "chico", style: "margin-top:8px" }, pasos));
+    } }, "📲 Instalar app"),
+    verPasos ? h("div", { class: "card instalar" }, h("h3", {}, "Así se instala:"),
+      h("ol", { style: "margin:6px 0 0;padding-left:22px" }, pasos.map(p => h("li", {}, p))),
+      h("div", { class: "chico", style: "margin-top:6px" }, "Queda con su ícono, se abre en pantalla completa y funciona sin internet.")) : null,
+  ];
 }
 
 pintar();
