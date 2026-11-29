@@ -1,847 +1,146 @@
-// Problemáticas, leyes y metas. Se pueden editar aquí.
+// Problemas de la ciudad y sus leyes. Se pueden editar aquí.
+// nivel: 1 = leve (sale seguido), 2 = medio, 3 = grave (sale poco y pega fuerte).
+// propone: quién puede proponer la ley. tipo: "normal", "diputados" (impuestos: empieza en Diputados, Art. 72)
+//          o "senado" (solo el Senado la aprueba, Art. 76).
+// costo: lo mínimo que cada uno tiene que gastar para que pase. efecto: cuánto sube o baja cada sector.
 const DATOS = {
- "sectores": {
-  "salud": {
-   "nombre": "Salud",
-   "icono": "🏥"
+  sectores: {
+    salud: { nombre: "Salud", icono: "🏥" },
+    educacion: { nombre: "Educación", icono: "🏫" },
+    seguridad: { nombre: "Seguridad", icono: "🚓" },
+    economia: { nombre: "Economía", icono: "💰" },
+    ambiente: { nombre: "Ambiente", icono: "🌳" },
+    transporte: { nombre: "Transporte", icono: "🚌" },
   },
-  "educacion": {
-   "nombre": "Educación",
-   "icono": "🏫"
+  niveles: {
+    1: { nombre: "Leve", golpe: 8, probabilidad: 55, color: "#2e9e4f" },
+    2: { nombre: "Medio", golpe: 12, probabilidad: 33, color: "#f2a71b" },
+    3: { nombre: "Grave", golpe: 18, probabilidad: 12, color: "#e2483d" },
   },
-  "seguridad": {
-   "nombre": "Seguridad",
-   "icono": "🚓"
-  },
-  "economia": {
-   "nombre": "Economía",
-   "icono": "💰"
-  },
-  "ambiente": {
-   "nombre": "Medio ambiente",
-   "icono": "🌳"
-  },
-  "transporte": {
-   "nombre": "Transporte",
-   "icono": "🚌"
-  }
- },
- "problemas": [
-  {
-   "id": "hospitales",
-   "titulo": "Hospitales saturados",
-   "icono": "🏥",
-   "sector": "salud",
-   "golpe": 12,
-   "texto": "Las salas de urgencias no se dan abasto y la gente espera horas.",
-   "leyes": [
-    {
-     "nombre": "Ley de Financiamiento a la Salud",
-     "descripcion": "Más dinero para hospitales públicos.",
-     "presentan": [
-      "pres",
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 10,
-      "sen": 4,
-      "pres": 25
-     },
-     "efecto": {
-      "salud": 16,
-      "economia": -4
-     }
-    },
-    {
-     "nombre": "Ley de Clínicas de Barrio",
-     "descripcion": "Clínicas pequeñas en cada colonia para descongestionar.",
-     "presentan": [
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 7,
-      "sen": 3,
-      "pres": 15
-     },
-     "efecto": {
-      "salud": 10,
-      "transporte": 2
-     }
-    },
-    {
-     "nombre": "Impuesto a Bebidas Azucaradas",
-     "descripcion": "Un impuesto que paga campañas de salud. Por ser impuesto, empieza en Diputados (Art. 72-H).",
-     "presentan": [
-      "pres",
-      "dip"
-     ],
-     "origen": "diputados",
-     "costo": {
-      "dip": 9,
-      "sen": 3,
-      "pres": 10
-     },
-     "efecto": {
-      "salud": 12,
-      "economia": 3
-     }
-    }
-   ]
-  },
-  {
-   "id": "rio",
-   "titulo": "Contaminación del río",
-   "icono": "🏭",
-   "sector": "ambiente",
-   "golpe": 12,
-   "texto": "Una fábrica tira desechos al río y los peces están muriendo.",
-   "leyes": [
-    {
-     "nombre": "Ley de Residuos Industriales",
-     "descripcion": "Multas fuertes a fábricas que contaminen.",
-     "presentan": [
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 9,
-      "sen": 3,
-      "pres": 15
-     },
-     "efecto": {
-      "ambiente": 16,
-      "economia": -3
-     }
-    },
-    {
-     "nombre": "Ley de Plantas de Tratamiento",
-     "descripcion": "El gobierno construye plantas para limpiar el agua.",
-     "presentan": [
-      "pres",
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 8,
-      "sen": 3,
-      "pres": 30
-     },
-     "efecto": {
-      "ambiente": 14,
-      "salud": 4
-     }
-    },
-    {
-     "nombre": "Ley de Ríos Limpios Ciudadana",
-     "descripcion": "Voluntarios y escuelas limpian el río cada mes.",
-     "presentan": [
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 5,
-      "sen": 2,
-      "pres": 8
-     },
-     "efecto": {
-      "ambiente": 8,
-      "educacion": 3
-     }
-    }
-   ]
-  },
-  {
-   "id": "tratado",
-   "titulo": "Tratado comercial con otro país",
-   "icono": "🤝",
-   "sector": "economia",
-   "golpe": 10,
-   "texto": "Un país vecino ofrece un tratado para vender y comprar más productos, pero hay que aprobarlo.",
-   "leyes": [
-    {
-     "nombre": "Aprobar el Tratado Comercial",
-     "descripcion": "Solo el Senado aprueba tratados internacionales (Art. 76-I). No pasa por Diputados ni por el Presidente.",
-     "presentan": [
-      "sen"
-     ],
-     "origen": "senado76",
-     "costo": {
-      "dip": 0,
-      "sen": 6,
-      "pres": 0
-     },
-     "efecto": {
-      "economia": 18,
-      "transporte": 3
-     }
-    },
-    {
-     "nombre": "Ley de Apoyo a Exportadores",
-     "descripcion": "Apoyos a pequeños negocios para vender fuera.",
-     "presentan": [
-      "pres",
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 8,
-      "sen": 3,
-      "pres": 20
-     },
-     "efecto": {
-      "economia": 12
-     }
-    },
-    {
-     "nombre": "Ley de Protección al Productor Local",
-     "descripcion": "Se protege a los productores de la ciudad con aranceles.",
-     "presentan": [
-      "dip"
-     ],
-     "origen": "diputados",
-     "costo": {
-      "dip": 7,
-      "sen": 2,
-      "pres": 5
-     },
-     "efecto": {
-      "economia": 9,
-      "ambiente": -2
-     }
-    }
-   ]
-  },
-  {
-   "id": "gobernador",
-   "titulo": "Un estado sin gobierno",
-   "icono": "🚨",
-   "sector": "seguridad",
-   "golpe": 14,
-   "texto": "El gobernador de un estado vecino desapareció y hay desorden que llega a la ciudad.",
-   "leyes": [
-    {
-     "nombre": "Declarar desaparición de poderes",
-     "descripcion": "El Senado declara que no hay poderes y nombra a un gobernador provisional (Art. 76-V).",
-     "presentan": [
-      "sen"
-     ],
-     "origen": "senado76",
-     "costo": {
-      "dip": 0,
-      "sen": 7,
-      "pres": 0
-     },
-     "efecto": {
-      "seguridad": 18
-     }
-    },
-    {
-     "nombre": "Ley de Coordinación de Seguridad",
-     "descripcion": "Policías de la ciudad y del estado trabajan juntos.",
-     "presentan": [
-      "pres",
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 9,
-      "sen": 3,
-      "pres": 20
-     },
-     "efecto": {
-      "seguridad": 12,
-      "economia": -2
-     }
-    },
-    {
-     "nombre": "Ley de Apoyo a Desplazados",
-     "descripcion": "Refugios y comida para quienes huyen del desorden.",
-     "presentan": [
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 6,
-      "sen": 2,
-      "pres": 15
-     },
-     "efecto": {
-      "seguridad": 6,
-      "salud": 4
-     }
-    }
-   ]
-  },
-  {
-   "id": "transporte",
-   "titulo": "Transporte público caro",
-   "icono": "🚌",
-   "sector": "transporte",
-   "golpe": 12,
-   "texto": "Subió el pasaje y mucha gente ya no puede ir al trabajo o a la escuela.",
-   "leyes": [
-    {
-     "nombre": "Ley de Subsidio al Transporte",
-     "descripcion": "El gobierno paga parte del pasaje.",
-     "presentan": [
-      "pres",
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 8,
-      "sen": 3,
-      "pres": 28
-     },
-     "efecto": {
-      "transporte": 16,
-      "economia": -3
-     }
-    },
-    {
-     "nombre": "Ley de Ciclovías",
-     "descripcion": "Carriles seguros para bicicleta en toda la ciudad.",
-     "presentan": [
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 7,
-      "sen": 3,
-      "pres": 12
-     },
-     "efecto": {
-      "transporte": 9,
-      "ambiente": 5,
-      "salud": 2
-     }
-    },
-    {
-     "nombre": "Ley de Pase Estudiantil",
-     "descripcion": "Transporte gratis para estudiantes.",
-     "presentan": [
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 6,
-      "sen": 2,
-      "pres": 14
-     },
-     "efecto": {
-      "transporte": 8,
-      "educacion": 6
-     }
-    }
-   ]
-  },
-  {
-   "id": "escuelas",
-   "titulo": "Escuelas en mal estado",
-   "icono": "🏫",
-   "sector": "educacion",
-   "golpe": 12,
-   "texto": "Techos con goteras y salones sin bancas. Los alumnos no pueden estudiar bien.",
-   "leyes": [
-    {
-     "nombre": "Reforma Fiscal para Escuelas",
-     "descripcion": "Un pequeño impuesto a grandes empresas para arreglar escuelas. Es impuesto: empieza en Diputados (Art. 72-H).",
-     "presentan": [
-      "pres",
-      "dip"
-     ],
-     "origen": "diputados",
-     "costo": {
-      "dip": 11,
-      "sen": 4,
-      "pres": 10
-     },
-     "efecto": {
-      "educacion": 17,
-      "economia": -4
-     }
-    },
-    {
-     "nombre": "Ley de Escuelas Dignas",
-     "descripcion": "Presupuesto directo para reparar escuelas.",
-     "presentan": [
-      "pres",
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 8,
-      "sen": 3,
-      "pres": 26
-     },
-     "efecto": {
-      "educacion": 14
-     }
-    },
-    {
-     "nombre": "Ley de Padrinos Escolares",
-     "descripcion": "Empresas adoptan escuelas a cambio de publicidad.",
-     "presentan": [
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 5,
-      "sen": 2,
-      "pres": 6
-     },
-     "efecto": {
-      "educacion": 8,
-      "economia": 2
-     }
-    }
-   ]
-  },
-  {
-   "id": "robos",
-   "titulo": "Ola de robos",
-   "icono": "🦹",
-   "sector": "seguridad",
-   "golpe": 12,
-   "texto": "Han subido los asaltos en el centro y la gente tiene miedo de salir.",
-   "leyes": [
-    {
-     "nombre": "Ley de Policía de Proximidad",
-     "descripcion": "Más policías caminando en las colonias.",
-     "presentan": [
-      "pres",
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 9,
-      "sen": 3,
-      "pres": 24
-     },
-     "efecto": {
-      "seguridad": 15,
-      "economia": -2
-     }
-    },
-    {
-     "nombre": "Ley de Alumbrado Público",
-     "descripcion": "Calles bien iluminadas por la noche.",
-     "presentan": [
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 6,
-      "sen": 2,
-      "pres": 16
-     },
-     "efecto": {
-      "seguridad": 9,
-      "transporte": 3
-     }
-    },
-    {
-     "nombre": "Ratificar nuevo jefe de la Guardia Nacional",
-     "descripcion": "El Senado ratifica el nombramiento y aprueba su estrategia (Art. 76-II y XI).",
-     "presentan": [
-      "sen"
-     ],
-     "origen": "senado76",
-     "costo": {
-      "dip": 0,
-      "sen": 6,
-      "pres": 0
-     },
-     "efecto": {
-      "seguridad": 14
-     }
-    }
-   ]
-  },
-  {
-   "id": "desempleo",
-   "titulo": "Desempleo en aumento",
-   "icono": "📉",
-   "sector": "economia",
-   "golpe": 12,
-   "texto": "Cerraron dos fábricas y cientos de personas se quedaron sin trabajo.",
-   "leyes": [
-    {
-     "nombre": "Ley de Empleo Temporal",
-     "descripcion": "Trabajos pagados por el gobierno mientras encuentran otro.",
-     "presentan": [
-      "pres",
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 8,
-      "sen": 3,
-      "pres": 28
-     },
-     "efecto": {
-      "economia": 15,
-      "seguridad": 2
-     }
-    },
-    {
-     "nombre": "Ley de Impulso a Emprendedores",
-     "descripcion": "Créditos baratos para abrir negocios.",
-     "presentan": [
-      "pres",
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 7,
-      "sen": 3,
-      "pres": 18
-     },
-     "efecto": {
-      "economia": 11
-     }
-    },
-    {
-     "nombre": "Reducción de Impuestos a Pymes",
-     "descripcion": "Menos impuestos a negocios pequeños. Es impuesto: empieza en Diputados (Art. 72-H).",
-     "presentan": [
-      "pres",
-      "dip"
-     ],
-     "origen": "diputados",
-     "costo": {
-      "dip": 10,
-      "sen": 3,
-      "pres": 8
-     },
-     "efecto": {
-      "economia": 13,
-      "educacion": -2
-     }
-    }
-   ]
-  },
-  {
-   "id": "basura",
-   "titulo": "Basura en las calles",
-   "icono": "🗑️",
-   "sector": "ambiente",
-   "golpe": 10,
-   "texto": "El camión de la basura ya no pasa y hay montones en las esquinas.",
-   "leyes": [
-    {
-     "nombre": "Ley de Reciclaje Obligatorio",
-     "descripcion": "Separar basura en casa y empresas.",
-     "presentan": [
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 8,
-      "sen": 3,
-      "pres": 10
-     },
-     "efecto": {
-      "ambiente": 13,
-      "salud": 2
-     }
-    },
-    {
-     "nombre": "Ley de Recolección Diaria",
-     "descripcion": "Más camiones y recolección todos los días.",
-     "presentan": [
-      "pres",
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 7,
-      "sen": 3,
-      "pres": 24
-     },
-     "efecto": {
-      "ambiente": 11,
-      "salud": 4
-     }
-    },
-    {
-     "nombre": "Ley de Multas por Tirar Basura",
-     "descripcion": "Multas a quien tire basura en la calle.",
-     "presentan": [
-      "dip"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 5,
-      "sen": 2,
-      "pres": 5
-     },
-     "efecto": {
-      "ambiente": 7,
-      "economia": 1
-     }
-    }
-   ]
-  },
-  {
-   "id": "epidemia",
-   "titulo": "Brote de gripe",
-   "icono": "🤒",
-   "sector": "salud",
-   "golpe": 14,
-   "texto": "Un virus de gripe se está contagiando muy rápido en las escuelas.",
-   "leyes": [
-    {
-     "nombre": "Ley de Vacunación Gratuita",
-     "descripcion": "Vacunas gratis en escuelas y centros de salud.",
-     "presentan": [
-      "pres",
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 9,
-      "sen": 3,
-      "pres": 26
-     },
-     "efecto": {
-      "salud": 16,
-      "educacion": 2
-     }
-    },
-    {
-     "nombre": "Ley de Clases a Distancia",
-     "descripcion": "Clases en línea mientras pasa el brote.",
-     "presentan": [
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 6,
-      "sen": 2,
-      "pres": 12
-     },
-     "efecto": {
-      "salud": 9,
-      "educacion": -3
-     }
-    },
-    {
-     "nombre": "Aprobar convenio internacional de vacunas",
-     "descripcion": "Un convenio con otro país para recibir vacunas. Los convenios internacionales los aprueba solo el Senado (Art. 76-I).",
-     "presentan": [
-      "sen"
-     ],
-     "origen": "senado76",
-     "costo": {
-      "dip": 0,
-      "sen": 5,
-      "pres": 0
-     },
-     "efecto": {
-      "salud": 12
-     }
-    }
-   ]
-  },
-  {
-   "id": "baches",
-   "titulo": "Calles llenas de baches",
-   "icono": "🕳️",
-   "sector": "transporte",
-   "golpe": 10,
-   "texto": "Los baches rompen llantas y el tráfico es eterno.",
-   "leyes": [
-    {
-     "nombre": "Ley de Obras Viales",
-     "descripcion": "Repavimentar las avenidas principales.",
-     "presentan": [
-      "pres",
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 8,
-      "sen": 3,
-      "pres": 26
-     },
-     "efecto": {
-      "transporte": 15,
-      "economia": 2
-     }
-    },
-    {
-     "nombre": "Ley de Bacheo Ciudadano",
-     "descripcion": "Una app para reportar baches y arreglarlos rápido.",
-     "presentan": [
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 5,
-      "sen": 2,
-      "pres": 10
-     },
-     "efecto": {
-      "transporte": 8
-     }
-    },
-    {
-     "nombre": "Impuesto a la Tenencia Vehicular",
-     "descripcion": "Los autos pagan un impuesto para arreglar calles. Es impuesto: empieza en Diputados (Art. 72-H).",
-     "presentan": [
-      "pres",
-      "dip"
-     ],
-     "origen": "diputados",
-     "costo": {
-      "dip": 10,
-      "sen": 3,
-      "pres": 8
-     },
-     "efecto": {
-      "transporte": 14,
-      "economia": -3
-     }
-    }
-   ]
-  },
-  {
-   "id": "maestros",
-   "titulo": "Faltan maestros",
-   "icono": "👩‍🏫",
-   "sector": "educacion",
-   "golpe": 12,
-   "texto": "Hay grupos de 50 alumnos y muchos maestros renunciaron por el bajo sueldo.",
-   "leyes": [
-    {
-     "nombre": "Ley de Salario Digno Docente",
-     "descripcion": "Subir el sueldo de los maestros.",
-     "presentan": [
-      "pres",
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 9,
-      "sen": 3,
-      "pres": 28
-     },
-     "efecto": {
-      "educacion": 16,
-      "economia": -3
-     }
-    },
-    {
-     "nombre": "Ley de Becas para Normalistas",
-     "descripcion": "Becas para quienes estudian para ser maestros.",
-     "presentan": [
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 7,
-      "sen": 3,
-      "pres": 16
-     },
-     "efecto": {
-      "educacion": 11
-     }
-    },
-    {
-     "nombre": "Ley de Tutores Universitarios",
-     "descripcion": "Universitarios dan clases como servicio social.",
-     "presentan": [
-      "dip",
-      "sen"
-     ],
-     "origen": "libre",
-     "costo": {
-      "dip": 5,
-      "sen": 2,
-      "pres": 6
-     },
-     "efecto": {
-      "educacion": 8,
-      "economia": 1
-     }
-    }
-   ]
-  }
- ],
- "metas": {
-  "pres": [
-   {
-    "id": "eco70",
-    "texto": "Que Economía termine en 70 o más.",
-    "tipo": "sector",
-    "sector": "economia",
-    "valor": 70
-   },
-   {
-    "id": "veto",
-    "texto": "Usar el veto al menos 1 vez y que aun así la ciudad no entre en crisis.",
-    "tipo": "vetos",
-    "valor": 1
-   }
+  problemas: [
+    // ---------- NIVEL 1 · LEVE ----------
+    { id: "basura", nivel: 1, titulo: "Basura en las calles", icono: "🗑️", sector: "ambiente",
+      texto: "El camión de la basura ya casi no pasa.",
+      leyes: [
+        { nombre: "Ley de Recolección Diaria", texto: "Más camiones de basura todos los días.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 6, sen: 2, pres: 18 }, efecto: { ambiente: 10, salud: 3 } },
+        { nombre: "Ley de Reciclaje", texto: "Todos separan la basura en casa.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 6, sen: 2, pres: 8 }, efecto: { ambiente: 10, salud: 1 } },
+        { nombre: "Multas por Tirar Basura", texto: "Quien tire basura en la calle paga multa.", propone: ["dip"], tipo: "normal", costo: { dip: 4, sen: 2, pres: 5 }, efecto: { ambiente: 6, economia: 1 } },
+      ] },
+    { id: "baches", nivel: 1, titulo: "Calles con baches", icono: "🕳️", sector: "transporte",
+      texto: "Los baches rompen llantas y hay mucho tráfico.",
+      leyes: [
+        { nombre: "Ley de Calles Nuevas", texto: "Arreglar las avenidas más importantes.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 6, sen: 2, pres: 20 }, efecto: { transporte: 11, economia: 1 } },
+        { nombre: "App de Baches", texto: "La gente reporta baches y se tapan rápido.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 4, sen: 2, pres: 8 }, efecto: { transporte: 7 } },
+        { nombre: "Impuesto a los Autos", texto: "Los autos pagan un poco para arreglar calles.", propone: ["pres", "dip"], tipo: "diputados", costo: { dip: 7, sen: 2, pres: 6 }, efecto: { transporte: 11, economia: -2 } },
+      ] },
+    { id: "parques", nivel: 1, titulo: "Parques descuidados", icono: "🛝", sector: "ambiente",
+      texto: "Los juegos están rotos y el pasto está seco.",
+      leyes: [
+        { nombre: "Ley de Parques Bonitos", texto: "Dinero para arreglar y regar los parques.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 5, sen: 2, pres: 16 }, efecto: { ambiente: 10, salud: 2 } },
+        { nombre: "Adopta un Parque", texto: "Vecinos y escuelas cuidan un parque.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 4, sen: 2, pres: 6 }, efecto: { ambiente: 7, educacion: 2 } },
+        { nombre: "Parques con Deporte", texto: "Canchas y aparatos para hacer ejercicio.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 5, sen: 2, pres: 12 }, efecto: { ambiente: 6, salud: 5 } },
+      ] },
+    { id: "ruido", nivel: 1, titulo: "Mucho ruido en las noches", icono: "🔊", sector: "salud",
+      texto: "Fiestas y bares no dejan dormir a los vecinos.",
+      leyes: [
+        { nombre: "Ley del Silencio", texto: "Después de las 11 de la noche, volumen bajo.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 5, sen: 2, pres: 8 }, efecto: { salud: 9, economia: -1 } },
+        { nombre: "Multas por Ruido", texto: "Multa a los lugares muy ruidosos.", propone: ["dip"], tipo: "normal", costo: { dip: 4, sen: 2, pres: 5 }, efecto: { salud: 7, economia: 1 } },
+        { nombre: "Bares Lejos de Casas", texto: "Los bares nuevos solo en zonas de comercio.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 5, sen: 2, pres: 10 }, efecto: { salud: 8, seguridad: 2 } },
+      ] },
+    { id: "perros", nivel: 1, titulo: "Perros en la calle", icono: "🐕", sector: "salud",
+      texto: "Hay muchos perros sin dueño y algunos muerden.",
+      leyes: [
+        { nombre: "Ley de Adopción", texto: "Refugios y campañas para adoptar perros.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 5, sen: 2, pres: 14 }, efecto: { salud: 9, seguridad: 2 } },
+        { nombre: "Esterilización Gratis", texto: "Operar gratis a perros y gatos.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 5, sen: 2, pres: 12 }, efecto: { salud: 8 } },
+        { nombre: "Dueños Responsables", texto: "Multa a quien abandone a su mascota.", propone: ["dip"], tipo: "normal", costo: { dip: 4, sen: 2, pres: 5 }, efecto: { salud: 6, economia: 1 } },
+      ] },
+
+    // ---------- NIVEL 2 · MEDIO ----------
+    { id: "hospitales", nivel: 2, titulo: "Hospitales llenos", icono: "🏥", sector: "salud",
+      texto: "En urgencias la gente espera horas.",
+      leyes: [
+        { nombre: "Más Dinero para Hospitales", texto: "Más doctores, camas y medicinas.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 10, sen: 4, pres: 25 }, efecto: { salud: 16, economia: -4 } },
+        { nombre: "Clínicas de Barrio", texto: "Clínicas chicas en cada colonia.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 7, sen: 3, pres: 15 }, efecto: { salud: 10, transporte: 2 } },
+        { nombre: "Impuesto a Refrescos", texto: "Los refrescos pagan impuesto y eso paga salud.", propone: ["pres", "dip"], tipo: "diputados", costo: { dip: 9, sen: 3, pres: 10 }, efecto: { salud: 12, economia: 3 } },
+      ] },
+    { id: "rio", nivel: 2, titulo: "Río contaminado", icono: "🏭", sector: "ambiente",
+      texto: "Una fábrica tira basura al río.",
+      leyes: [
+        { nombre: "Multas a Fábricas", texto: "Las fábricas que contaminen pagan mucho.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 9, sen: 3, pres: 15 }, efecto: { ambiente: 16, economia: -3 } },
+        { nombre: "Plantas para Limpiar Agua", texto: "El gobierno construye plantas de agua limpia.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 8, sen: 3, pres: 30 }, efecto: { ambiente: 14, salud: 4 } },
+        { nombre: "Limpieza del Río", texto: "Voluntarios y escuelas limpian el río.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 5, sen: 2, pres: 8 }, efecto: { ambiente: 8, educacion: 3 } },
+      ] },
+    { id: "tratado", nivel: 2, titulo: "Trato con otro país", icono: "🤝", sector: "economia",
+      texto: "Otro país quiere comprarnos y vendernos más cosas.",
+      leyes: [
+        { nombre: "Aprobar el Tratado", texto: "Los tratados con otros países solo los aprueba el Senado.", propone: ["sen"], tipo: "senado", costo: { dip: 0, sen: 6, pres: 0 }, efecto: { economia: 18, transporte: 3 } },
+        { nombre: "Apoyo para Vender Fuera", texto: "Ayuda a negocios chicos para vender a otros países.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 8, sen: 3, pres: 20 }, efecto: { economia: 12 } },
+        { nombre: "Cuidar lo Hecho Aquí", texto: "Impuesto a productos de fuera.", propone: ["dip"], tipo: "diputados", costo: { dip: 7, sen: 2, pres: 5 }, efecto: { economia: 9, ambiente: -2 } },
+      ] },
+    { id: "transporte", nivel: 2, titulo: "Camión muy caro", icono: "🚌", sector: "transporte",
+      texto: "Subió el pasaje y mucha gente ya no puede pagarlo.",
+      leyes: [
+        { nombre: "Ayuda para el Pasaje", texto: "El gobierno paga una parte del pasaje.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 8, sen: 3, pres: 28 }, efecto: { transporte: 16, economia: -3 } },
+        { nombre: "Ciclovías", texto: "Carriles seguros para ir en bici.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 7, sen: 3, pres: 12 }, efecto: { transporte: 9, ambiente: 5, salud: 2 } },
+        { nombre: "Pase de Estudiante", texto: "Los estudiantes viajan gratis.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 6, sen: 2, pres: 14 }, efecto: { transporte: 8, educacion: 6 } },
+      ] },
+    { id: "escuelas", nivel: 2, titulo: "Escuelas en mal estado", icono: "🏫", sector: "educacion",
+      texto: "Techos con goteras y salones sin bancas.",
+      leyes: [
+        { nombre: "Impuesto para Escuelas", texto: "Las empresas grandes pagan un poco más para arreglar escuelas.", propone: ["pres", "dip"], tipo: "diputados", costo: { dip: 11, sen: 4, pres: 10 }, efecto: { educacion: 17, economia: -4 } },
+        { nombre: "Escuelas Dignas", texto: "Dinero directo para reparar escuelas.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 8, sen: 3, pres: 26 }, efecto: { educacion: 14 } },
+        { nombre: "Empresas Padrino", texto: "Empresas arreglan escuelas a cambio de anuncios.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 5, sen: 2, pres: 6 }, efecto: { educacion: 8, economia: 2 } },
+      ] },
+    { id: "robos", nivel: 2, titulo: "Muchos robos", icono: "🦹", sector: "seguridad",
+      texto: "Subieron los asaltos en el centro.",
+      leyes: [
+        { nombre: "Policía en tu Colonia", texto: "Más policías caminando en las calles.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 9, sen: 3, pres: 24 }, efecto: { seguridad: 15, economia: -2 } },
+        { nombre: "Calles con Luz", texto: "Más lámparas en las calles de noche.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 6, sen: 2, pres: 16 }, efecto: { seguridad: 9, transporte: 3 } },
+        { nombre: "Nuevo Jefe de la Guardia Nacional", texto: "El Senado aprueba al nuevo jefe y su plan.", propone: ["sen"], tipo: "senado", costo: { dip: 0, sen: 6, pres: 0 }, efecto: { seguridad: 14 } },
+      ] },
+    { id: "desempleo", nivel: 2, titulo: "Gente sin trabajo", icono: "📉", sector: "economia",
+      texto: "Cerraron dos fábricas y cientos se quedaron sin trabajo.",
+      leyes: [
+        { nombre: "Empleo Temporal", texto: "El gobierno da trabajo mientras encuentran otro.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 8, sen: 3, pres: 28 }, efecto: { economia: 15, seguridad: 2 } },
+        { nombre: "Préstamos para Negocios", texto: "Préstamos baratos para abrir un negocio.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 7, sen: 3, pres: 18 }, efecto: { economia: 11 } },
+        { nombre: "Menos Impuestos a Negocios Chicos", texto: "Los negocios chicos pagan menos impuestos.", propone: ["pres", "dip"], tipo: "diputados", costo: { dip: 10, sen: 3, pres: 8 }, efecto: { economia: 13, educacion: -2 } },
+      ] },
+    { id: "maestros", nivel: 2, titulo: "Faltan maestros", icono: "👩‍🏫", sector: "educacion",
+      texto: "Hay grupos de 50 alumnos y los maestros ganan poco.",
+      leyes: [
+        { nombre: "Mejor Sueldo a Maestros", texto: "Subir el sueldo de los maestros.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 9, sen: 3, pres: 28 }, efecto: { educacion: 16, economia: -3 } },
+        { nombre: "Becas para Futuros Maestros", texto: "Becas para quien estudia para ser maestro.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 7, sen: 3, pres: 16 }, efecto: { educacion: 11 } },
+        { nombre: "Universitarios que Enseñan", texto: "Estudiantes de universidad dan clases.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 5, sen: 2, pres: 6 }, efecto: { educacion: 8, economia: 1 } },
+      ] },
+
+    // ---------- NIVEL 3 · GRAVE ----------
+    { id: "gobernador", nivel: 3, titulo: "Un estado sin gobierno", icono: "🚨", sector: "seguridad",
+      texto: "El gobernador de un estado vecino desapareció y hay desorden.",
+      leyes: [
+        { nombre: "Poner un Gobernador Temporal", texto: "El Senado declara que no hay gobierno y pone uno temporal.", propone: ["sen"], tipo: "senado", costo: { dip: 0, sen: 9, pres: 0 }, efecto: { seguridad: 24 } },
+        { nombre: "Policías Trabajando Juntos", texto: "Policías de la ciudad y del estado se coordinan.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 12, sen: 4, pres: 28 }, efecto: { seguridad: 18, economia: -3 } },
+        { nombre: "Refugios para Familias", texto: "Casa y comida para quien huye del desorden.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 8, sen: 3, pres: 20 }, efecto: { seguridad: 10, salud: 6 } },
+      ] },
+    { id: "epidemia", nivel: 3, titulo: "Brote de gripe", icono: "🤒", sector: "salud",
+      texto: "Una gripe muy fuerte se contagia rápido en las escuelas.",
+      leyes: [
+        { nombre: "Vacunas Gratis", texto: "Vacunas gratis en escuelas y clínicas.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 12, sen: 4, pres: 32 }, efecto: { salud: 22, educacion: 3 } },
+        { nombre: "Clases en Línea", texto: "Clases desde casa mientras pasa el brote.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 8, sen: 3, pres: 14 }, efecto: { salud: 13, educacion: -4 } },
+        { nombre: "Convenio de Vacunas con Otro País", texto: "Los convenios con otros países solo los aprueba el Senado.", propone: ["sen"], tipo: "senado", costo: { dip: 0, sen: 8, pres: 0 }, efecto: { salud: 18 } },
+      ] },
+    { id: "inundacion", nivel: 3, titulo: "Inundación", icono: "🌊", sector: "transporte",
+      texto: "Llovió muchísimo y varias colonias quedaron bajo el agua.",
+      leyes: [
+        { nombre: "Fondo para Desastres", texto: "Dinero rápido para limpiar y reparar.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 12, sen: 4, pres: 34 }, efecto: { transporte: 20, salud: 4, economia: -4 } },
+        { nombre: "Drenaje Nuevo", texto: "Tubos más grandes para que el agua se vaya.", propone: ["dip", "sen"], tipo: "normal", costo: { dip: 10, sen: 3, pres: 24 }, efecto: { transporte: 15, ambiente: 4 } },
+        { nombre: "Dejar Entrar Ayuda de Otro País", texto: "El Senado deja que soldados de otro país vengan a ayudar.", propone: ["sen"], tipo: "senado", costo: { dip: 0, sen: 8, pres: 0 }, efecto: { transporte: 16, seguridad: 3 } },
+      ] },
+    { id: "crisis", nivel: 3, titulo: "Crisis de dinero", icono: "💸", sector: "economia",
+      texto: "Todo subió de precio y a la gente ya no le alcanza.",
+      leyes: [
+        { nombre: "Precios Justos", texto: "Precio máximo para la comida básica.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 11, sen: 4, pres: 26 }, efecto: { economia: 18, salud: 3 } },
+        { nombre: "Menos Impuestos a Familias", texto: "Las familias pagan menos impuestos un tiempo.", propone: ["pres", "dip"], tipo: "diputados", costo: { dip: 13, sen: 4, pres: 12 }, efecto: { economia: 20, educacion: -3 } },
+        { nombre: "Apoyo a Familias", texto: "Un apoyo de dinero cada mes a las familias.", propone: ["pres", "dip", "sen"], tipo: "normal", costo: { dip: 10, sen: 4, pres: 36 }, efecto: { economia: 16, salud: 4, educacion: 2 } },
+      ] },
   ],
-  "dip": [
-   {
-    "id": "guardar",
-    "texto": "Terminar la partida con 25 diputados o más guardados.",
-    "tipo": "monedas",
-    "moneda": "dip",
-    "valor": 25
-   },
-   {
-    "id": "salud70",
-    "texto": "Que Salud termine en 70 o más.",
-    "tipo": "sector",
-    "sector": "salud",
-    "valor": 70
-   }
-  ],
-  "sen": [
-   {
-    "id": "art76",
-    "texto": "Aprobar al menos 2 acciones exclusivas del Senado (Art. 76).",
-    "tipo": "art76",
-    "valor": 2
-   },
-   {
-    "id": "edu70",
-    "texto": "Que Educación termine en 70 o más.",
-    "tipo": "sector",
-    "sector": "educacion",
-    "valor": 70
-   }
-  ]
- }
 };

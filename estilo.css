@@ -167,3 +167,27 @@ details.bitacora p { margin: 4px 0; font-size: 14px; }
 .final.caos { background: #ffe1dc; }
 @media (prefers-color-scheme: dark) { .final.caos { background: #4a2420; } }
 .instalar { border-color: var(--f3); background: var(--f3-claro); }
+
+/* ---- ¿quién es quién? ---- */
+.titulo-seccion { font-size: 30px; text-align: center; margin: 10px 0 14px; }
+.rol-card { background: var(--papel); border: 3px solid; border-radius: 20px; box-shadow: var(--sombra); margin-bottom: 14px; overflow: hidden; }
+.rol-cab { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 3px solid var(--linea); }
+.rol-cab h2 { font-size: 24px; }
+.rol-ic { font-size: 40px; line-height: 1; }
+.chico-b { font-size: 14px; font-weight: 700; opacity: .85; }
+.trabajo { margin: 10px 0 4px; padding-left: 34px; font-size: 16px; }
+.trabajo li { margin-bottom: 4px; }
+.gasta { padding: 0 14px 12px; font-weight: 800; color: var(--suave); }
+.pasos-dia { display: grid; gap: 8px; }
+.paso-dia { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.num-paso { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--linea); background: var(--f2); color: #1d2a33;
+  display: grid; place-items: center; font-weight: 800; }
+.ic-paso { flex: none; font-size: 24px; }
+.consejo { background: var(--f2-claro); font-weight: 700; }
+.te-toca { font-size: 20px; font-weight: 800; background: var(--f2-claro); border: 3px solid var(--linea); border-radius: 14px; padding: 8px 14px; margin: 12px 0 18px; }
+
+/* ---- niveles de problema ---- */
+.nivel { display: inline-block; font-size: 13px; font-weight: 800; color: #fff; padding: 1px 10px; border-radius: 999px; border: 2px solid var(--linea); }
+.problema-card.grave { border-color: #e2483d; box-shadow: 0 4px 0 #a32a22; }
+.golpe-txt { margin-top: 6px; font-weight: 800; color: #e2483d; font-size: 15px; }
+.calidad small { font-weight: 700; opacity: .8; }

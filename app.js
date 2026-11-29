@@ -1,25 +1,27 @@
-// CHAOS — un solo cel que se pasan entre los 3 poderes. Todo corre aquí, sin internet.
+// CHAOS — un solo cel que se pasan entre los 3 roles. Todo corre aquí, sin internet.
 const ROL = {
-  pres: { n: "Presidente", corto: "Presidente", ic: "🧑‍💼", color: "#2f80c8", moneda: "Presupuesto", mic: "💵",
-          d: "Presenta iniciativas, sanciona o veta y publica en el DOF." },
-  dip:  { n: "Cámara de Diputados", corto: "Diputados", ic: "🙋", color: "#2e9e4f", moneda: "Diputados", mic: "👥",
-          d: "Vota leyes. Los impuestos siempre empiezan aquí (Art. 72-H)." },
-  sen:  { n: "Cámara de Senadores", corto: "Senadores", ic: "🏛️", color: "#f2a71b", moneda: "Senadores", mic: "🎩",
-          d: "Vota leyes y tiene acciones exclusivas del Art. 76." },
+  pres: { n: "Presidente", ic: "🧑‍💼", color: "#2f80c8", tinta: "#fff", moneda: "Dinero", mic: "💵",
+          trabajo: ["Propone leyes.", "Firma las leyes para que se publiquen… o pone veto y las regresa."] },
+  dip:  { n: "Diputados", ic: "🙋", color: "#2e9e4f", tinta: "#fff", moneda: "Diputados", mic: "👥",
+          trabajo: ["Propone leyes.", "Vota las leyes. Las de impuestos siempre empiezan aquí."] },
+  sen:  { n: "Senadores", ic: "🏛️", color: "#f2a71b", tinta: "#1d2a33", moneda: "Senadores", mic: "🎩",
+          trabajo: ["Propone leyes.", "Vota las leyes. Algunas solo las puede aprobar el Senado (tratos con otros países y emergencias)."] },
 };
 const ORDEN_ROLES = ["pres", "dip", "sen"];
 const DIAS = [5, 7, 10];
 const FINALES = {
-  ejemplar: { ic: "🏆", t: "Ciudad ejemplar", d: "La felicidad llegó al máximo. ¡Su Congreso es un ejemplo para el país!" },
+  ejemplar: { ic: "🏆", t: "Ciudad ejemplar", d: "¡La ciudad está feliz al máximo! Hicieron un gran equipo." },
   feliz:    { ic: "😄", t: "Ciudad feliz", d: "La gente está contenta, aunque no llegaron al máximo." },
-  enpie:    { ic: "😐", t: "Ciudad en pie", d: "Aguantaron todos los días, pero la ciudad quedó con felicidad baja." },
-  crisis:   { ic: "🔥", t: "CHAOS", d: "La felicidad se cayó demasiado y la ciudad entró en caos." },
+  enpie:    { ic: "😐", t: "Ciudad en pie", d: "Aguantaron todos los días, pero la gente no está muy feliz." },
+  crisis:   { ic: "🔥", t: "CHAOS", d: "La felicidad bajó demasiado y la ciudad se volvió un caos." },
 };
+const QUE_HACE = { proponer: "proponer una ley", camara1: "votar la ley", camara2: "votar la ley", cambios: "aceptar o no los cambios",
+  senado: "votar la ley (solo el Senado)", firma: "firmar la ley o poner veto", veto: "decidir si le ganan al veto" };
 const SECT = DATOS.sectores;
 const CLAVE = "chaos_partida";
 
-let est = cargar();          // estado de la partida (con est.ui para cosas de pantalla)
-let diasElegidos = 7, borrador = {}, verMeta = false;
+let est = cargar();          // la partida guardada (est.ui guarda cosas de pantalla)
+let diasElegidos = 7, borrador = {};
 
 const $ = s => document.querySelector(s);
 const h = (tag, props = {}, ...hijos) => {
@@ -36,7 +38,9 @@ const h = (tag, props = {}, ...hijos) => {
   return e;
 };
 
-function cargar() { try { return JSON.parse(localStorage.getItem(CLAVE)) || null; } catch { return null; } }
+function cargar() {
+  try { const e = JSON.parse(localStorage.getItem(CLAVE)); return e && e.proponente !== undefined ? e : null; } catch { return null; }
+}
 function guardar() { try { est ? localStorage.setItem(CLAVE, JSON.stringify(est)) : localStorage.removeItem(CLAVE); } catch {} }
 
 function aviso(t) {
@@ -47,75 +51,78 @@ function aviso(t) {
 function accion(rol, tipo, extra = {}) {
   const error = Motor.accion(est, rol, { tipo, ...extra });
   if (error) return aviso(error);
-  borrador = {}; verMeta = false;
+  borrador = {};
   guardar(); pintar(); window.scrollTo(0, 0);
 }
 
-const nombreDe = r => est.nombres[r] ? `${ROL[r].corto} (${est.nombres[r]})` : ROL[r].n;
+const nombreDe = r => est.nombres[r] ? `${ROL[r].n} (${est.nombres[r]})` : ROL[r].n;
+const estiloRol = r => `background:${ROL[r].color};color:${ROL[r].tinta}`;
 
 // ---------- portada ----------
 function portada() {
   const guardada = est && est.fase !== "fin" ? est : null;
   const campos = Object.fromEntries(ORDEN_ROLES.map(r => [r, h("input", { class: "campo", maxLength: 14,
-    placeholder: `${ROL[r].ic} ${ROL[r].corto}: nombre (opcional)` })]));
+    placeholder: `${ROL[r].ic} ${ROL[r].n}: nombre (opcional)` })]));
   const chips = h("div", { class: "chips" }, DIAS.map(d => h("button", { class: "chip" + (d === diasElegidos ? " si" : ""),
     onclick: () => { diasElegidos = d; pintar(); } }, `${d} días`)));
   return [
     h("div", { class: "portada" },
       h("img", { class: "logo", src: "icono.svg", alt: "" }),
       h("h1", {}, "CHAOS"),
-      h("p", {}, "El juego de crear leyes. Mantengan feliz a la ciudad antes de que llegue el caos."),
-      h("div", { class: "fases-mini" },
-        h("span", { style: "background:var(--f1)" }, "1 Iniciativa"),
-        h("span", { style: "background:var(--f2);color:#1d2a33" }, "2 Discusión"),
-        h("span", { style: "background:var(--f3)" }, "3 Eficacia"))),
+      h("p", {}, "Hagan leyes para que la ciudad sea feliz… antes de que llegue el caos.")),
     tarjetaInstalar(),
     guardada ? h("div", { class: "card" },
       h("h3", {}, "Partida guardada"), h("div", { class: "chico", style: "margin-bottom:8px" }, `Día ${guardada.dia} de ${guardada.dias}`),
-      h("button", { class: "btn naranja", onclick: () => { est.ui.enMano = null; est.ui.enJuego = true; guardar(); pintar(); } }, "▶ Continuar partida")) : null,
+      h("button", { class: "btn naranja", onclick: () => { est.ui.enMano = null; est.ui.enJuego = true; guardar(); pintar(); } }, "▶ Seguir jugando")) : null,
     h("div", { class: "card" },
       h("h3", {}, "Nueva partida"),
-      h("div", { class: "chico", style: "margin-bottom:8px" }, "3 jugadores, 1 cel: se lo pasan en cada turno. También se puede jugar solo."),
+      h("div", { class: "chico", style: "margin-bottom:8px" }, "3 jugadores y 1 cel: se lo pasan en cada turno."),
       ORDEN_ROLES.map(r => campos[r]),
       h("div", { class: "chico" }, "¿Cuántos días dura?"), chips,
       h("button", { class: "btn", onclick: () => {
-        if (guardada && !confirm("Se borrará la partida guardada. ¿Empezar una nueva?")) return;
+        if (guardada && !confirm("Se va a borrar la partida guardada. ¿Empezar otra?")) return;
         const nombres = Object.fromEntries(ORDEN_ROLES.map(r => [r, campos[r].value.trim()]));
         est = Motor.nueva(diasElegidos, nombres);
-        est.ui = { metasVistas: 0, enMano: null, enJuego: true };
-        guardar(); pintar();
+        est.ui = { vioRoles: false, enMano: null, enJuego: true };
+        guardar(); pintar(); window.scrollTo(0, 0);
       } }, "🏛️ Empezar")),
-    h("div", { class: "card" }, h("h3", {}, "¿Cómo se juega?"),
-      h("p", { class: "chico" }, "Cada día llega un problema a la ciudad. Presenten una ley, voten en las dos cámaras y que el Presidente la publique. Cada poder gasta su propia moneda: entre más gasten, mejor sale la ley, pero se recarga poco cada día. ¡Cuiden cuánto gastan!")),
+  ];
+}
+
+// ---------- ¿quién es quién? ----------
+function quienEsQuien() {
+  return [
+    h("h1", { class: "titulo-seccion" }, "¿Quién es quién?"),
+    ORDEN_ROLES.map(r => { const d = ROL[r]; return h("div", { class: "rol-card", style: `border-color:${d.color}` },
+      h("div", { class: "rol-cab", style: estiloRol(r) },
+        h("span", { class: "rol-ic" }, d.ic), h("div", {}, h("h2", {}, d.n), est.nombres[r] ? h("div", { class: "chico-b" }, est.nombres[r]) : null)),
+      h("ul", { class: "trabajo" }, d.trabajo.map(t => h("li", {}, t))),
+      h("div", { class: "gasta" }, `Gasta: ${d.mic} ${d.moneda}`)); }),
+    h("div", { class: "card" }, h("h2", { style: "margin-bottom:8px" }, "Así va cada día"),
+      h("div", { class: "pasos-dia" },
+        [["🚨", "Llega un problema a la ciudad."],
+         ["💡", "Alguien propone una ley. Cada día le toca a otro: Presidente → Diputados → Senadores."],
+         ["🗳️", "Las cámaras votan la ley."],
+         ["✍️", "El Presidente la firma y se publica. ¡La ciudad se pone más feliz!"]]
+          .map(([i, t], n) => h("div", { class: "paso-dia" }, h("span", { class: "num-paso" }, n + 1), h("span", { class: "ic-paso" }, i), h("span", {}, t))))),
+    h("div", { class: "card consejo" }, "💡 Entre más gasten en una ley, mejor sale. Pero solo se recarga un poco cada día. ¡Cuídenlo!"),
+    h("button", { class: "btn", onclick: () => { est.ui.vioRoles = true; guardar(); pintar(); window.scrollTo(0, 0); } },
+      est.dia > 1 || est.fase !== "proponer" ? "Volver al juego" : "¡A jugar!"),
   ];
 }
 
 // ---------- pásale el cel ----------
-function pasaCel(rol, texto, alSeguir) {
+function pasaCel(rol) {
   const d = ROL[rol];
   return h("div", { class: "pasa" },
     h("div", { class: "pasa-cel" }, "📱"),
-    h("div", { class: "chico" }, texto || "Pásale el cel a:"),
+    h("div", { class: "chico" }, "Pásale el cel a:"),
     h("div", { class: "ava grande", style: `background:${d.color}` }, d.ic),
     h("h1", {}, d.n),
     est.nombres[rol] ? h("h2", { style: "color:var(--suave)" }, est.nombres[rol]) : null,
-    h("div", { class: "chico", style: "margin:6px 0 18px" }, d.d),
-    h("button", { class: "btn", style: `background:${d.color};${rol === "sen" ? "color:#1d2a33" : ""}`, onclick: alSeguir },
-      `Soy ${d.corto}, continuar`));
-}
-
-function verMetaInicial() {
-  const r = ORDEN_ROLES[est.ui.metasVistas];
-  if (!est.ui.mostrandoMeta) return pasaCel(r, "Antes de empezar, cada poder ve su meta secreta. Pásale el cel a:",
-    () => { est.ui.mostrandoMeta = true; guardar(); pintar(); });
-  return h("div", { class: "pasa" },
-    h("div", { class: "pasa-cel" }, "🤫"),
-    h("h1", {}, "Tu meta secreta"),
-    h("div", { class: "card", style: "margin:14px 0;font-size:20px;font-weight:800" }, est.metas[r].texto),
-    h("div", { class: "chico", style: "margin-bottom:16px" }, "Ayuda a que la ciudad esté feliz y, si puedes, cumple tu meta. No se la digas a los demás."),
-    h("button", { class: "btn", onclick: () => {
-      est.ui.mostrandoMeta = false; est.ui.metasVistas += 1; guardar(); pintar(); window.scrollTo(0, 0);
-    } }, "Ya la vi"));
+    h("div", { class: "te-toca" }, `Te toca: ${QUE_HACE[est.fase]}`),
+    h("button", { class: "btn", style: estiloRol(rol), onclick: () => { est.ui.enMano = rol; guardar(); pintar(); window.scrollTo(0, 0); } },
+      `Soy ${d.n}, ¡vamos!`));
 }
 
 // ---------- piezas del juego ----------
@@ -177,18 +184,18 @@ function monedas(e, activo) {
 
 function fases(e) {
   const f = e.fase, t = e.tramite || {};
-  const actual = f === "iniciativa" ? 1 : ["origen", "revisora", "ratificar", "exclusiva"].includes(f) ? 2 : 3;
+  const actual = f === "proponer" ? 1 : ["camara1", "camara2", "cambios", "senado"].includes(f) ? 2 : 3;
   let pasos;
-  if (e.ley && e.ley.origen === "senado76") pasos = [["iniciativa", "Iniciativa"], ["exclusiva", "Senado (Art. 76)"], ["resultado", "Aprobada"]];
-  else pasos = [["iniciativa", "Iniciativa"], ["origen", t.origen ? `Origen: ${ROL[t.origen].corto}` : "Cámara de origen"],
-    ["revisora", t.revisora ? `Revisora: ${ROL[t.revisora].corto}` : "Cámara revisora"], ["sancion", "Sanción"], ["resultado", "DOF"]];
-  const orden = ["iniciativa", "origen", "revisora", "ratificar", "exclusiva", "sancion", "veto", "resultado"];
-  const pos = x => orden.indexOf(x === "ratificar" ? "revisora" : x === "veto" ? "sancion" : x);
+  if (e.ley && e.ley.tipo === "senado") pasos = [["proponer", "Propuesta"], ["senado", "Vota el Senado"], ["resultado", "Aprobada"]];
+  else pasos = [["proponer", "Propuesta"], ["camara1", t.primera ? `Vota ${ROL[t.primera].n}` : "1ª cámara"],
+    ["camara2", t.segunda ? `Vota ${ROL[t.segunda].n}` : "2ª cámara"], ["firma", "Firma"], ["resultado", "Publicada"]];
+  const orden = ["proponer", "camara1", "camara2", "cambios", "senado", "firma", "veto", "resultado"];
+  const pos = x => orden.indexOf(x === "cambios" ? "camara2" : x === "veto" ? "firma" : x);
   return [
     h("div", { class: "fases" },
-      h("div", { class: "fase f1" + (actual === 1 ? " on" : "") }, h("b", {}, "Fase 1"), "Iniciativa"),
-      h("div", { class: "fase f2" + (actual === 2 ? " on" : "") }, h("b", {}, "Fase 2"), "Discusión"),
-      h("div", { class: "fase f3" + (actual === 3 ? " on" : "") }, h("b", {}, "Fase 3"), "Eficacia")),
+      h("div", { class: "fase f1" + (actual === 1 ? " on" : "") }, h("b", {}, "1"), "Proponer"),
+      h("div", { class: "fase f2" + (actual === 2 ? " on" : "") }, h("b", {}, "2"), "Votar"),
+      h("div", { class: "fase f3" + (actual === 3 ? " on" : "") }, h("b", {}, "3"), "Firmar")),
     h("div", { class: "pasos" }, pasos.map(([k, n]) =>
       h("span", { class: "paso" + (pos(k) < pos(f) ? " hecho" : pos(k) === pos(f) ? " ahora" : "") }, n))),
   ];
@@ -199,109 +206,117 @@ function efectos(ef) {
     h("span", { class: "efecto " + (v > 0 ? "mas" : "menos") }, `${SECT[k].icono} ${v > 0 ? "+" : ""}${v}`)));
 }
 
-function problema(e) {
-  const p = e.problema;
-  return h("div", { class: "card" }, h("div", { class: "problema" },
-    h("div", { class: "ic" }, p.icono),
-    h("div", {}, h("span", { class: "etiqueta", style: "background:#ffe1dc;color:#1d2a33" }, `Problemática · ${SECT[p.sector].nombre} −${p.golpe}`),
-      h("h2", { style: "margin-top:4px" }, p.titulo), h("div", { class: "chico" }, p.texto))));
+function etiquetaNivel(nivel) {
+  const n = DATOS.niveles[nivel];
+  return h("span", { class: "nivel", style: `background:${n.color};${nivel == 2 ? "color:#1d2a33" : ""}` },
+    `${"⚠️".repeat(nivel)} Nivel ${nivel} · ${n.nombre}`);
 }
 
-function nivel(n, min) { const r = min ? n / min : 1; return r >= 1.5 ? 3 : r >= 1.25 ? 2 : 1; }
+function problema(e) {
+  const p = e.problema;
+  return h("div", { class: "card problema-card" + (p.nivel == 3 ? " grave" : "") }, h("div", { class: "problema" },
+    h("div", { class: "ic" }, p.icono),
+    h("div", {}, etiquetaNivel(p.nivel),
+      h("h2", { style: "margin-top:4px" }, p.titulo), h("div", { class: "chico" }, p.texto),
+      h("div", { class: "golpe-txt" }, `${SECT[p.sector].icono} ${SECT[p.sector].nombre} −${p.golpe}`))));
+}
+
+function nivelCalidad(n, min) { const r = min ? n / min : 1; return r >= 1.5 ? 3 : r >= 1.25 ? 2 : 1; }
 function selectorVotos(clave, min, max) {
   if (borrador[clave] == null) borrador[clave] = Math.min(max, min);
   const num = h("div", { class: "num" }, borrador[clave]);
   const cal = h("div", { class: "calidad" });
   const pintarCal = () => {
-    const nv = nivel(borrador[clave], min);
-    cal.replaceChildren(...[["Básica", 1], ["Buena", 2], ["Excelente", 3]].map(([t, i]) =>
-      h("span", { class: (i === nv ? "on " : "") + "b" + i }, t)));
+    const nv = nivelCalidad(borrador[clave], min);
+    cal.replaceChildren(...[["Básica", 1, min], ["Buena", 2, Math.ceil(min * 1.25)], ["Excelente", 3, Math.ceil(min * 1.5)]].map(([t, i, desde]) =>
+      h("span", { class: (i === nv ? "on " : "") + "b" + i }, t, h("small", {}, desde <= max ? ` ${desde}+` : " ✖"))));
   };
   pintarCal();
   const rango = h("input", { type: "range", min, max, value: borrador[clave], oninput: () => {
     borrador[clave] = Number(rango.value); num.textContent = rango.value; pintarCal();
   } });
   return [h("div", { class: "votos" }, h("span", { class: "chico" }, `mín ${min}`), rango, num), cal,
-    h("div", { class: "chico", style: "margin:-6px 0 10px" }, `Básica = el mínimo · Buena = ${Math.ceil(min * 1.25)}+ · Excelente = ${Math.ceil(min * 1.5)}+. Entre más pongas, más felicidad da la ley, pero te queda menos para mañana.`)];
+    h("div", { class: "chico", style: "margin:-6px 0 10px" }, "Más votos = mejor ley. Pero te quedan menos para mañana.")];
 }
 
 function leyActual(e) {
   const l = e.ley;
-  return h("div", { class: "ley" + (l.origen === "senado76" ? " exclusiva" : "") },
-    h("h3", {}, "📜 " + l.nombre), h("p", {}, l.descripcion), efectos(l.efecto),
-    e.tramite && e.tramite.modificada ? h("div", { class: "chico" }, "✏️ Modificada por la revisora: +25 % de efecto.") : null);
+  return h("div", { class: "ley" + (l.tipo === "senado" ? " exclusiva" : "") },
+    h("h3", {}, "📜 " + l.nombre), h("p", {}, l.texto), efectos(l.efecto),
+    e.tramite && e.tramite.modificada ? h("div", { class: "chico" }, "✏️ Tiene cambios: funciona 25 % mejor.") : null);
 }
 
-function quien(rol, texto) {
-  return h("div", { class: "quien-juega", style: `background:${ROL[rol].color};${rol === "sen" ? "color:#1d2a33" : ""}` },
-    `${ROL[rol].ic} ${texto || "Juega"}: ${nombreDe(rol)}`);
+function cabeza(rol, titulo) {
+  return [h("div", { class: "quien-juega", style: estiloRol(rol) }, `${ROL[rol].ic} ${nombreDe(rol)}`), h("h2", {}, titulo)];
 }
 
-function panelIniciativa(e) {
+function etiquetaTipo(l) {
+  if (l.tipo === "senado") return h("span", { class: "etiqueta", style: "background:var(--f3);color:#fff" }, "Solo el Senado · Art. 76");
+  if (l.tipo === "diputados") return h("span", { class: "etiqueta", style: "background:var(--f1);color:#fff" }, "Impuesto: empieza en Diputados · Art. 72");
+  return null;
+}
+
+function panelProponer(e) {
+  const r = e.proponente;
   return h("div", { class: "card turno mio" },
-    h("div", { class: "quien-juega", style: "background:var(--f1)" }, "👥 Todos juntos"),
-    h("h2", {}, "Fase 1 · ¿Qué ley presentan?"),
-    h("div", { class: "chico" }, "Platíquenlo en equipo. Solo ciertos poderes pueden presentar cada ley (Art. 71), y presentarla cuesta un poco de su moneda."),
+    cabeza(r, "Te toca proponer una ley"),
+    h("div", { class: "chico" }, `Escójanla entre todos. Proponerla cuesta ${ROL[r].mic} ${CUOTA_PROPONER[r]}.`),
     e.problema.leyes.map((l, i) => {
-      const excl = l.origen === "senado76";
-      return h("div", { class: "ley" + (excl ? " exclusiva" : "") },
-        h("h3", {}, l.nombre),
-        excl ? h("span", { class: "etiqueta", style: "background:var(--f3);color:#fff" }, "Solo Senado · Art. 76") :
-          l.origen === "diputados" ? h("span", { class: "etiqueta", style: "background:var(--f1);color:#fff" }, "Empieza en Diputados · Art. 72-H") : null,
-        h("p", {}, l.descripcion), efectos(l.efecto),
-        h("div", { class: "costos" }, "Mínimo para aprobar: " + Object.entries(l.costo).filter(([, v]) => v > 0)
-          .map(([r, v]) => `${ROL[r].mic} ${v}`).join(" · ")),
-        h("div", { class: "presentar" }, l.presentan.map(r => {
-          const alcanza = e.monedas[r] >= CUOTA_INICIATIVA[r];
-          return h("button", { class: "btn mini", style: `background:${ROL[r].color};${r === "sen" ? "color:#1d2a33" : ""}`, disabled: !alcanza,
-            onclick: () => accion(r, "presentar", { ley: i }) }, `${ROL[r].ic} La presenta ${ROL[r].corto} (${ROL[r].mic}${CUOTA_INICIATIVA[r]})`);
-        })));
+      const puede = l.propone.includes(r);
+      return h("div", { class: "ley" + (l.tipo === "senado" ? " exclusiva" : "") + (puede ? "" : " bloqueada") },
+        h("h3", {}, l.nombre), etiquetaTipo(l), h("p", {}, l.texto), efectos(l.efecto),
+        h("div", { class: "costos" }, "Para que pase: " + Object.entries(l.costo).filter(([, v]) => v > 0).map(([k, v]) => `${ROL[k].mic} ${v}`).join("  ")),
+        puede
+          ? h("button", { class: "btn mini", style: estiloRol(r), disabled: e.monedas[r] < CUOTA_PROPONER[r],
+              onclick: () => accion(r, "proponer", { ley: i }) }, "💡 Proponer esta")
+          : h("div", {}, h("div", { class: "chico" }, `Solo la puede proponer: ${l.propone.map(k => ROL[k].n).join(" o ")}`),
+              h("button", { class: "btn mini blanco", style: "margin-top:4px", onclick: () => accion(r, "ceder", { a: l.propone[0] }) },
+                `📱 Pasarle el cel a ${ROL[l.propone[0]].n} para que la proponga`)));
     }),
     h("button", { class: "btn blanco", style: "margin-top:12px", onclick: () => {
-      if (confirm("¿Dejar pasar el día sin ley? El sector bajará más.")) accion(null, "dejar");
-    } }, "Dejar pasar el día"));
+      if (confirm("¿No proponer nada hoy? El problema va a empeorar.")) accion(r, "dejar");
+    } }, "No proponer nada hoy"));
 }
 
 function panelVotacion(e, cam) {
   const f = e.fase;
-  const titulo = { origen: "Votación en la cámara de origen", revisora: "Votación en la cámara revisora",
-    ratificar: "La revisora la modificó", exclusiva: "Facultad exclusiva del Senado (Art. 76)" }[f];
-  const min = f === "ratificar" ? Math.ceil(Motor.minimo(e, cam) / 2) : Motor.minimo(e, cam);
+  const titulo = { camara1: "Te toca votar (1ª cámara)", camara2: "Te toca votar (2ª cámara)",
+    cambios: "La otra cámara le hizo cambios", senado: "Te toca votar: solo el Senado decide" }[f];
+  const min = f === "cambios" ? Math.ceil(Motor.minimo(e, cam) / 2) : Motor.minimo(e, cam);
   const tengo = e.monedas[cam];
-  const cuerpo = [quien(cam), h("h2", {}, `Fase 2 · ${titulo}`), leyActual(e)];
-  if (tengo < min) cuerpo.push(h("p", {}, `Necesitas ${min} ${ROL[cam].moneda.toLowerCase()} y solo tienes ${tengo}.`),
-    h("button", { class: "btn rojo", onclick: () => accion(cam, "rechazar") }, "Rechazar la ley"));
+  const cuerpo = [...cabeza(cam, titulo), leyActual(e)];
+  if (tengo < min) cuerpo.push(h("p", {}, `Necesitas ${min} ${ROL[cam].moneda.toLowerCase()} y solo tienes ${tengo}. No te alcanza.`),
+    h("button", { class: "btn rojo", onclick: () => accion(cam, "rechazar") }, "❌ Rechazar la ley"));
   else {
     const clave = f + cam;
-    cuerpo.push(h("div", { class: "chico" }, f === "ratificar" ? "¿Aceptas los cambios? Solo se discute lo modificado (mínimo la mitad)." :
-      `¿Cuántos ${ROL[cam].moneda.toLowerCase()} votan a favor? Se gastan.`),
+    cuerpo.push(h("div", { class: "chico" }, f === "cambios" ? "¿Aceptan los cambios? Solo votan lo que cambió (cuesta la mitad)." : `¿Cuántos ${ROL[cam].moneda.toLowerCase()} votan a favor?`),
       ...selectorVotos(clave, min, tengo),
       h("div", { class: "botones" },
         h("button", { class: "btn", onclick: () => accion(cam, "votar", { cantidad: borrador[clave] }) }, "✅ Aprobar"),
-        f === "revisora" ? h("button", { class: "btn naranja", onclick: () => accion(cam, "modificar") },
-          `✏️ Modificarla (cuesta ${min}; regresa a origen, +25 % efecto)`) : null,
+        f === "camara2" ? h("button", { class: "btn naranja", onclick: () => accion(cam, "cambiar") },
+          `✏️ Hacerle cambios (cuesta ${min}, regresa a la otra cámara)`) : null,
         h("button", { class: "btn rojo", onclick: () => accion(cam, "rechazar") }, "❌ Rechazar")));
   }
   return h("div", { class: "card turno mio" }, cuerpo);
 }
 
-function panelSancion(e) {
+function panelFirma(e) {
   const min = Motor.minimo(e, "pres"), tengo = e.monedas.pres;
-  const cuerpo = [quien("pres"), h("h2", {}, "Fase 3 · Sanción del Presidente"), leyActual(e),
-    h("div", { class: "chico" }, "Si la sancionas, se promulga y se publica en el DOF. Si la vetas, regresa con observaciones y las dos cámaras necesitan 2/3 para superar el veto.")];
-  if (tengo >= min) cuerpo.push(...selectorVotos("sancion", min, tengo),
-    h("button", { class: "btn azul", onclick: () => accion("pres", "sancionar", { cantidad: borrador.sancion }) }, "🖋️ Sancionar y publicar en el DOF"));
-  else cuerpo.push(h("p", {}, `Necesitas ${min} de presupuesto y tienes ${tengo}. Solo puedes vetar.`));
-  cuerpo.push(h("button", { class: "btn rojo", style: "margin-top:8px", onclick: () => accion("pres", "vetar") }, "✋ Vetar"));
+  const cuerpo = [...cabeza("pres", "Te toca: ¿firmas la ley?"), leyActual(e),
+    h("div", { class: "chico" }, "Si la firmas, se publica. Si pones veto, la regresas y las cámaras pueden ganarte votando con muchos más.")];
+  if (tengo >= min) cuerpo.push(...selectorVotos("firma", min, tengo),
+    h("button", { class: "btn azul", onclick: () => accion("pres", "firmar", { cantidad: borrador.firma }) }, "✍️ Firmar y publicar"));
+  else cuerpo.push(h("p", {}, `Necesitas ${min} de dinero y tienes ${tengo}. Solo puedes poner veto.`));
+  cuerpo.push(h("button", { class: "btn rojo", style: "margin-top:8px", onclick: () => accion("pres", "vetar") }, "✋ Poner veto"));
   return h("div", { class: "card turno mio" }, cuerpo);
 }
 
 function panelVeto(e, r) {
   const min = Motor.minimo(e, r, true), tengo = e.monedas[r];
-  const cuerpo = [quien(r), h("h2", {}, "Fase 3 · El Presidente vetó la ley"), leyActual(e),
-    h("div", { class: "chico" }, "Para superar el veto, las DOS cámaras deben votar con 2/3 (más caro). Si una lo acepta, la ley muere.")];
+  const cuerpo = [...cabeza(r, "El Presidente puso veto"), leyActual(e),
+    h("div", { class: "chico" }, "Para ganarle al veto, las DOS cámaras tienen que votar con más (2/3). Si una lo acepta, la ley no pasa.")];
   if (tengo >= min) cuerpo.push(...selectorVotos("veto" + r, min, tengo),
-    h("button", { class: "btn naranja", onclick: () => accion(r, "superar", { cantidad: borrador["veto" + r] }) }, "💪 Superar el veto"));
+    h("button", { class: "btn naranja", onclick: () => accion(r, "superar", { cantidad: borrador["veto" + r] }) }, "💪 Votar contra el veto"));
   else cuerpo.push(h("p", {}, `Necesitas ${min} y tienes ${tengo}.`));
   cuerpo.push(h("button", { class: "btn blanco", style: "margin-top:8px", onclick: () => accion(r, "aceptar_veto") }, "Aceptar el veto"));
   return h("div", { class: "card turno mio" }, cuerpo);
@@ -309,43 +324,38 @@ function panelVeto(e, r) {
 
 function panelResultado(e) {
   const r = e.resultado, ultimo = e.dia >= e.dias;
+  const sigue = ROL[["pres", "dip", "sen"][e.dia % 3]];
   return h("div", { class: "card centro" },
-    h("div", { class: "quien-juega", style: "background:var(--f1)" }, "👥 Todos juntos"),
-    h("div", { class: "sello " + (r.ok ? "ok" : "no") }, r.ok ? (e.ley.origen === "senado76" ? "APROBADA" : "PUBLICADA · DOF") : "NO APROBADA"),
+    h("div", { class: "quien-juega", style: "background:var(--f1);color:#fff" }, "👥 Todos juntos"),
+    h("div", { class: "sello " + (r.ok ? "ok" : "no") }, r.ok ? (e.ley.tipo === "senado" ? "APROBADA" : "PUBLICADA") : "NO PASÓ"),
     h("h2", {}, r.ley || "Sin ley"),
-    r.ok ? h("p", {}, "Calidad: ", h("b", {}, r.calidad), ` · gastaron ${Math.round(r.razon * 100)} % del mínimo`) : h("p", {}, "Motivo: " + r.motivo),
+    r.ok ? h("p", {}, "Calidad: ", h("b", {}, r.calidad)) : h("p", {}, r.motivo),
     efectos(r.cambios),
+    !ultimo ? h("div", { class: "chico", style: "margin-top:6px" }, `Mañana propone: ${sigue.ic} ${sigue.n}`) : null,
     h("button", { class: "btn", style: "margin-top:10px", onclick: () => accion(null, "siguiente") },
-      ultimo ? "🏁 Ver el final" : "☀️ Siguiente día (se recargan monedas)"));
-}
-
-function metaSecreta(rol) {
-  if (!rol) return null;
-  return h("div", { class: "card secreto", onclick: () => { verMeta = !verMeta; pintar(); } },
-    h("div", { class: "fila", style: "align-items:center" },
-      h("div", { style: "flex:none;font-size:26px" }, "🤫"),
-      h("div", {}, h("div", { class: "tapa" }, `Meta secreta de ${ROL[rol].corto}`),
-        h("div", { class: "chico" }, verMeta ? est.metas[rol].texto : "Toca para recordarla."))));
+      ultimo ? "🏁 Ver el final" : "☀️ Siguiente día"));
 }
 
 function bitacora(e) {
-  return h("details", { class: "card bitacora" }, h("summary", {}, "📰 Bitácora"),
+  return h("details", { class: "card bitacora" }, h("summary", {}, "📰 Qué ha pasado"),
     e.bitacora.slice().reverse().map(b => h("p", {}, b.texto)),
-    h("button", { class: "btn blanco", style: "margin-top:8px", onclick: () => { est.ui.enJuego = false; guardar(); pintar(); } }, "🏠 Ir al menú (se guarda)"));
+    h("div", { class: "botones", style: "margin-top:8px" },
+      h("button", { class: "btn blanco", onclick: () => { est.ui.vioRoles = false; guardar(); pintar(); window.scrollTo(0, 0); } }, "❓ ¿Quién es quién?"),
+      h("button", { class: "btn blanco", onclick: () => { est.ui.enJuego = false; guardar(); pintar(); } }, "🏠 Ir al menú (se guarda)")));
 }
 
 function juego(e) {
   const t = Motor.turno(e);
-  if (t && e.ui.enMano !== t) return pasaCel(t, null, () => { e.ui.enMano = t; guardar(); pintar(); window.scrollTo(0, 0); });
+  if (t && e.ui.enMano !== t) return pasaCel(t);
   if (!t) e.ui.enMano = null;
   let panel;
-  if (e.fase === "iniciativa") panel = panelIniciativa(e);
-  else if (["origen", "revisora", "ratificar", "exclusiva"].includes(e.fase)) panel = panelVotacion(e, t);
-  else if (e.fase === "sancion") panel = panelSancion(e);
+  if (e.fase === "proponer") panel = panelProponer(e);
+  else if (["camara1", "camara2", "cambios", "senado"].includes(e.fase)) panel = panelVotacion(e, t);
+  else if (e.fase === "firma") panel = panelFirma(e);
   else if (e.fase === "veto") panel = panelVeto(e, t);
   else if (e.fase === "resultado") panel = panelResultado(e);
-  return [barraTop(e), t ? null : ciudad(e), monedas(e, t), fases(e), e.fase !== "resultado" ? problema(e) : null,
-    panel, metaSecreta(t), t ? ciudad(e) : null, bitacora(e)];
+  return [barraTop(e), e.fase === "resultado" ? ciudad(e) : null, fases(e), e.fase !== "resultado" ? problema(e) : null,
+    monedas(e, t), panel, e.fase !== "resultado" ? ciudad(e) : null, bitacora(e)];
 }
 
 function finalPartida(e) {
@@ -355,13 +365,10 @@ function finalPartida(e) {
       h("div", { class: "grande" }, d.ic), h("h1", {}, d.t), h("p", {}, d.d),
       h("p", {}, h("b", {}, `Felicidad final: ${f.felicidad} / 100`))),
     ciudad(e),
-    h("div", { class: "card" }, h("h2", {}, "Metas secretas"),
-      ORDEN_ROLES.map(r => { const m = f.metas[r]; return h("div", { class: "meta" },
-        h("span", { style: "font-size:24px" }, m.ok ? "✅" : "❌"),
-        h("div", {}, h("b", {}, nombreDe(r)), h("div", { class: "chico" }, m.texto))); })),
     h("div", { class: "card" }, h("h2", {}, "Leyes de la partida"),
       e.historial.map(x => h("p", { style: "margin:6px 0" }, `Día ${x.dia}: ${x.ok ? "✅" : "❌"} ${x.ley || "Sin ley"}`,
-        x.calidad ? h("span", { class: "chico" }, ` · ${x.calidad}`) : null, h("div", { class: "chico" }, x.problema)))),
+        x.calidad ? h("span", { class: "chico" }, ` · ${x.calidad}`) : null,
+        h("div", { class: "chico" }, `${x.problema} · ${DATOS.niveles[x.nivel].nombre}`)))),
     h("button", { class: "btn", onclick: () => { est = null; guardar(); pintar(); window.scrollTo(0, 0); } }, "🏠 Nueva partida"),
   ];
 }
@@ -370,19 +377,19 @@ function pintar() {
   let vista;
   if (!est || !est.ui || !est.ui.enJuego) vista = portada();
   else if (est.fase === "fin") vista = finalPartida(est);
-  else if (est.ui.metasVistas < ORDEN_ROLES.length) vista = verMetaInicial();
+  else if (!est.ui.vioRoles) vista = quienEsQuien();
   else vista = juego(est);
   $("#app").replaceChildren(...[vista].flat(3).filter(Boolean));
 }
 
 // ---------- instalar como app ----------
 let avisoInstalar = null;   // el evento que Chrome da cuando se puede instalar
+let verPasos = false;
 const yaInstalada = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const esIPhone = /iphone|ipad|ipod/i.test(navigator.userAgent);
 addEventListener("beforeinstallprompt", ev => { ev.preventDefault(); avisoInstalar = ev; if (!est || !est.ui || !est.ui.enJuego) pintar(); });
 addEventListener("appinstalled", () => { avisoInstalar = null; aviso("¡Listo! CHAOS ya está en tus apps."); pintar(); });
 
-let verPasos = false;
 function tarjetaInstalar() {
   if (yaInstalada() || location.protocol === "file:") return null;
   const pasos = esIPhone
