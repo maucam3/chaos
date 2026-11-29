@@ -35,7 +35,8 @@ h1, h2, h3 { margin: 0; line-height: 1.1; font-weight: 800; }
 /* portada */
 .portada { text-align: center; padding: 18px 6px 6px; }
 .portada .logo { width: 96px; height: 96px; filter: drop-shadow(0 4px 0 rgba(29, 42, 51, .9)); }
-.portada h1 { font-size: 40px; margin-top: 8px; color: var(--f1); text-shadow: 2px 2px 0 var(--linea); -webkit-text-stroke: 1px var(--linea); }
+.portada h1 { font-size: 44px; margin-top: 8px; color: var(--f1); letter-spacing: 1px;
+  text-shadow: -1px -1px 0 var(--linea), 1px -1px 0 var(--linea), -1px 1px 0 var(--linea), 1px 1px 0 var(--linea), 3px 3px 0 var(--linea); }
 .portada p { margin: 4px 0 0; color: var(--suave); }
 .campo { font: 700 18px "Baloo 2", system-ui, sans-serif; width: 100%; padding: 11px 14px; border: 3px solid var(--linea);
   border-radius: 14px; background: var(--papel); color: var(--tinta); margin-bottom: 10px; }
@@ -165,3 +166,4 @@ details.bitacora p { margin: 4px 0; font-size: 14px; }
 .btn.mini { font-size: 14px; padding: 9px 10px; border-radius: 12px; }
 .final.caos { background: #ffe1dc; }
 @media (prefers-color-scheme: dark) { .final.caos { background: #4a2420; } }
+.instalar { border-color: var(--f3); background: var(--f3-claro); }

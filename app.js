@@ -69,6 +69,7 @@ function portada() {
         h("span", { style: "background:var(--f1)" }, "1 Iniciativa"),
         h("span", { style: "background:var(--f2);color:#1d2a33" }, "2 Discusión"),
         h("span", { style: "background:var(--f3)" }, "3 Eficacia"))),
+    tarjetaInstalar(),
     guardada ? h("div", { class: "card" },
       h("h3", {}, "Partida guardada"), h("div", { class: "chico", style: "margin-bottom:8px" }, `Día ${guardada.dia} de ${guardada.dias}`),
       h("button", { class: "btn naranja", onclick: () => { est.ui.enMano = null; est.ui.enJuego = true; guardar(); pintar(); } }, "▶ Continuar partida")) : null,
@@ -372,6 +373,30 @@ function pintar() {
   else if (est.ui.metasVistas < ORDEN_ROLES.length) vista = verMetaInicial();
   else vista = juego(est);
   $("#app").replaceChildren(...[vista].flat(3).filter(Boolean));
+}
+
+// ---------- instalar como app ----------
+let avisoInstalar = null;   // el evento que Chrome da cuando se puede instalar
+const yaInstalada = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const esIPhone = /iphone|ipad|ipod/i.test(navigator.userAgent);
+addEventListener("beforeinstallprompt", ev => { ev.preventDefault(); avisoInstalar = ev; if (!est || !est.ui || !est.ui.enJuego) pintar(); });
+addEventListener("appinstalled", () => { avisoInstalar = null; aviso("¡Listo! CHAOS ya está en tus apps."); pintar(); });
+
+function tarjetaInstalar() {
+  if (yaInstalada() || location.protocol === "file:") return null;
+  const pasos = esIPhone
+    ? "En Safari: toca Compartir (el cuadrito con flecha) → \"Agregar a pantalla de inicio\"."
+    : "Si no funciona el botón: toca ⋮ arriba a la derecha → \"Instalar app\" o \"Agregar a la pantalla principal\".";
+  return h("div", { class: "card instalar" },
+    h("h3", {}, "📲 Instálalo como app"),
+    h("div", { class: "chico", style: "margin-bottom:8px" }, "Queda con su ícono en tu cel, se abre en pantalla completa y funciona sin internet."),
+    avisoInstalar ? h("button", { class: "btn azul", onclick: async () => {
+      avisoInstalar.prompt();
+      const r = await avisoInstalar.userChoice;
+      if (r.outcome === "accepted") avisoInstalar = null;
+      pintar();
+    } }, "📲 Instalar app") : null,
+    h("div", { class: "chico", style: "margin-top:8px" }, pasos));
 }
 
 pintar();
