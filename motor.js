@@ -49,7 +49,7 @@ const Motor = (() => {
   const azar = lista => lista[Math.floor(Math.random() * lista.length)];
   const animo = v => ANIMO.find(a => v >= a.min);
   const nombreSector = k => DATOS.sectores[k].icono + " " + DATOS.sectores[k].nombre;
-  const goteo = p => GOTEO[p.nivel];
+  const goteo = p => p.protesta ? 0 : GOTEO[p.nivel];
   // Cuánto baja el lado malo de una ley según la calidad (1 a 3).
   const danoContra = (ley, nivel) => Math.round(ley.contra.n * CONTRA[nivel]);
   // Sortea uno de los resultados de una respuesta de evento (cada uno con su p %).
@@ -203,10 +203,25 @@ const Motor = (() => {
       s.sectores[k] = recortar(s.sectores[k] - DESGASTE_DIARIO - a.extra);
       if (a.extra) d.push(`${a.ic} ${nombreSector(k)} está en ${a.n.toLowerCase()}: baja ${a.extra} extra cada día hasta que lo atiendan.`);
     }
+    // 3b. Sectores en protesta: su gente protesta y eso se vuelve un problema con sus propias leyes
+    for (const k in s.sectores) {
+      const abierta = s.abiertos.find(p => p.protesta && p.sector === k);
+      if (abierta && s.sectores[k] >= ANIMO[0].min) {
+        s.abiertos = s.abiertos.filter(p => p !== abierta);
+        d.push(`😌 Los de ${nombreSector(k)} ya se calmaron y dejaron de protestar.`);
+      } else if (!abierta && s.sectores[k] < ANIMO[1].min && DATOS.protestas[k]) {
+        const pr = DATOS.protestas[k];
+        s.abiertos.push({ id: "protesta_" + k, protesta: true, nivel: 2, sector: k, icono: pr.icono,
+          titulo: `Los de ${DATOS.sectores[k].nombre} protestan`, texto: pr.texto, leyes: pr.leyes, danos: {}, golpe: 0, desde: s.dia });
+        d.push(`📢 Los de ${nombreSector(k)} salieron a protestar. Ahora es un problema con sus propias leyes para calmarlos.`);
+        log(s, `📢 Protesta de ${DATOS.sectores[k].nombre}.`);
+      }
+    }
     // 4. Los problemas que siguen sin resolver le siguen bajando a su sector
-    if (s.abiertos.length) {
-      for (const p of s.abiertos) s.sectores[p.sector] = recortar(s.sectores[p.sector] - goteo(p));
-      d.push("🔥 Siguen sin resolver: " + s.abiertos.map(p => `${p.icono} ${p.titulo} (${DATOS.sectores[p.sector].icono} −${goteo(p)})`).join(", ") + ".");
+    const gotean = s.abiertos.filter(p => goteo(p) && p.desde < s.dia);
+    if (gotean.length) {
+      for (const p of gotean) s.sectores[p.sector] = recortar(s.sectores[p.sector] - goteo(p));
+      d.push("🔥 Siguen sin resolver: " + gotean.map(p => `${p.icono} ${p.titulo} (${DATOS.sectores[p.sector].icono} −${goteo(p)})`).join(", ") + ".");
     }
     // 5. Problema nuevo del día (y a veces uno más)
     const llegar = () => {
@@ -342,7 +357,7 @@ const Motor = (() => {
     }
     s.abiertos = s.abiertos.filter(p => p.id !== s.problema.id);   // problema resuelto
     // Parche: si la ley salió floja, el problema puede regresar en 2 a 4 días
-    if (Math.random() * 100 < PARCHE[ap.id]) s.regresos.push({ id: s.problema.id, dia: s.dia + 2 + Math.floor(Math.random() * 3) });
+    if (!s.problema.protesta && Math.random() * 100 < PARCHE[ap.id]) s.regresos.push({ id: s.problema.id, dia: s.dia + 2 + Math.floor(Math.random() * 3) });
     s.stats.aprobadas += 1;
     s.resultado = { ok: true, ley: s.ley.nombre, tipo: s.ley.tipo, calidad: ap.calidad, nivel: ap.id, cambios, base, gasto, contra,
       contraPor: s.ley.contra.por, parche: PARCHE[ap.id], secundario: secRes, sinSecundario: !secRes, conCambios: !!t.sinSecundario };

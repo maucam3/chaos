@@ -212,19 +212,19 @@ const DATOS = {
 // El daño base depende del nivel del problema (dano_contra).
 DATOS.dano_contra = { 1: 5, 2: 6, 3: 8 };
 DATOS.contras = {
-  "Ley de Recolección Diaria": ["economia", "Tantos camiones cuestan muchísimo"],
+  "Ley de Recolección Diaria": ["seguridad", "Los camiones a todas horas hacen peligrosas las calles"],
   "Ley de Reciclaje": ["transporte", "Los camiones de reciclaje hacen más tráfico"],
   "Multas por Tirar Basura": ["seguridad", "Los policías andan multando en vez de cuidar"],
   "Ley de Calles Nuevas": ["ambiente", "Para ampliar calles cortan árboles"],
   "App de Baches": ["educacion", "El dinero sale de las computadoras de las escuelas"],
   "Impuesto a los Autos": ["economia", "Los que tienen auto pagan más"],
-  "Ley de Parques Bonitos": ["economia", "Regar tantos parques sale caro"],
+  "Ley de Parques Bonitos": ["educacion", "El dinero sale de las escuelas"],
   "Adopta un Parque": ["seguridad", "Los parques abiertos de noche se llenan de problemas"],
   "Parques con Deporte": ["transporte", "Las obras cierran calles"],
   "Ley del Silencio": ["economia", "Los bares venden menos"],
   "Multas por Ruido": ["seguridad", "Los vecinos se pelean con los bares"],
   "Bares Lejos de Casas": ["transporte", "Todos manejan lejos para ir a los bares"],
-  "Ley de Adopción": ["economia", "Los refugios para perros cuestan"],
+  "Ley de Adopción": ["ambiente", "Los refugios de perros ensucian los terrenos"],
   "Esterilización Gratis": ["educacion", "Se usa dinero que era para escuelas"],
   "Dueños Responsables": ["seguridad", "Hay que mandar policías a revisar casa por casa"],
   "Más Dinero para Hospitales": ["economia", "Suben los impuestos"],
@@ -236,13 +236,13 @@ DATOS.contras = {
   "Aprobar el Tratado": ["ambiente", "Más barcos y camiones contaminan"],
   "Apoyo para Vender Fuera": ["salud", "Lo mejor se vende fuera y aquí comemos peor"],
   "Cuidar lo Hecho Aquí": ["ambiente", "Las fábricas de aquí tienen menos reglas"],
-  "Ayuda para el Pasaje": ["economia", "Cuesta mucho al gobierno"],
-  "Ciclovías": ["economia", "Los negocios pierden estacionamiento"],
+  "Ayuda para el Pasaje": ["salud", "El dinero sale de las clínicas"],
+  "Ciclovías": ["seguridad", "Hay más choques entre ciclistas y autos"],
   "Pase de Estudiante": ["economia", "Los camiones ganan menos y suben el pasaje a los demás"],
   "Impuesto para Escuelas": ["economia", "Todos pagan más impuestos"],
   "Escuelas Dignas": ["transporte", "Las obras cierran calles"],
   "Empresas Padrino": ["salud", "Las empresas venden comida chatarra en las escuelas"],
-  "Policía en tu Colonia": ["economia", "Tantos policías cuestan mucho"],
+  "Policía en tu Colonia": ["salud", "Se recorta dinero de los hospitales para pagar policías"],
   "Calles con Luz": ["ambiente", "Más luz, más energía gastada"],
   "Nuevo Jefe de la Guardia Nacional": ["salud", "Se recorta dinero de salud para la Guardia"],
   "Empleo Temporal": ["educacion", "Los chavos dejan la escuela para trabajar"],
@@ -250,9 +250,9 @@ DATOS.contras = {
   "Menos Impuestos a Negocios Chicos": ["educacion", "Hay menos dinero para escuelas"],
   "Mejor Sueldo a Maestros": ["economia", "Suben los impuestos"],
   "Becas para Futuros Maestros": ["salud", "El dinero sale de las clínicas"],
-  "Universitarios que Enseñan": ["economia", "Los universitarios dejan sus trabajos de medio tiempo"],
+  "Universitarios que Enseñan": ["salud", "Los estudiantes de medicina dejan las clínicas para dar clases"],
   "Poner un Gobernador Temporal": ["educacion", "Se cancelan clases mientras se calma todo"],
-  "Policías Trabajando Juntos": ["economia", "Cuesta muchísimo coordinarlos"],
+  "Policías Trabajando Juntos": ["transporte", "Ponen retenes en todas las salidas de la ciudad"],
   "Refugios para Familias": ["economia", "Los refugios cuestan mucho"],
   "Vacunas Gratis": ["economia", "Comprar tantas vacunas cuesta mucho"],
   "Clases en Línea": ["educacion", "Muchos niños no tienen internet en casa"],
@@ -260,26 +260,26 @@ DATOS.contras = {
   "Precios Justos": ["seguridad", "Las tiendas esconden productos y hay pleitos"],
   "Menos Impuestos a Familias": ["educacion", "Hay menos dinero para escuelas"],
   "Apoyo a Familias": ["transporte", "Se recorta el dinero del transporte"],
-  "Limpieza de Coladeras": ["economia", "Cuesta mucho limpiar toda la ciudad"],
+  "Limpieza de Coladeras": ["salud", "Los trabajadores se enferman en el drenaje"],
   "Alerta del Clima en el Cel": ["educacion", "Suspenden clases por cualquier alerta"],
   "Techos para Paradas de Camión": ["ambiente", "Cortan árboles para ponerlos"],
-  "Más Bomberos Forestales": ["economia", "Los bomberos cuestan mucho"],
+  "Más Bomberos Forestales": ["seguridad", "Los bomberos dejan sola la ciudad"],
   "Reforestar el Cerro": ["transporte", "Cierran los caminos del cerro"],
   "Prohibido Hacer Fogatas": ["economia", "Los campamentos pierden turistas"],
-  "Revisar Escuelas": ["economia", "Revisar todas las escuelas cuesta mucho"],
+  "Revisar Escuelas": ["salud", "Cierran escuelas y los niños se quedan sin desayuno escolar"],
   "Simulacros Cada Mes": ["transporte", "Paran las calles en cada simulacro"],
-  "Alarma Sísmica en Escuelas": ["economia", "Las alarmas son caras"],
+  "Alarma Sísmica en Escuelas": ["salud", "Las alarmas falsas asustan a todos"],
   "Fondo para Desastres": ["educacion", "El dinero sale de las escuelas"],
-  "Drenaje Nuevo": ["economia", "La obra cuesta muchísimo"],
-  "No Construir Junto al Río": ["economia", "Las constructoras pierden terrenos"],
-  "Cuidar el Agua": ["economia", "Las fábricas usan menos agua y producen menos"],
+  "Drenaje Nuevo": ["seguridad", "Las obras dejan zanjas peligrosas"],
+  "No Construir Junto al Río": ["ambiente", "La ciudad crece hacia el bosque"],
+  "Cuidar el Agua": ["seguridad", "Hay pleitos por el agua entre vecinos"],
   "Apoyo a Campesinos": ["transporte", "Se recorta el dinero de las carreteras"],
-  "Comprar Agua a Otro País": ["economia", "El agua de fuera sale carísima"],
+  "Comprar Agua a Otro País": ["seguridad", "Asaltan a las pipas de agua"],
   "Rescate y Albergues": ["educacion", "Las escuelas se usan de albergue"],
-  "Mapa de Zonas de Riesgo": ["economia", "Las casas en zonas de riesgo ya no valen nada"],
+  "Mapa de Zonas de Riesgo": ["salud", "La gente desalojada vive amontonada y se enferma"],
   "Reabrir Carreteras": ["ambiente", "Para abrir paso tumban más cerro"],
-  "Declarar Zona de Desastre": ["economia", "Se para todo el comercio de la zona"],
-  "Reglas para Construir Seguro": ["economia", "Construir sale más caro"],
+  "Declarar Zona de Desastre": ["ambiente", "Tiran el escombro en los ríos"],
+  "Reglas para Construir Seguro": ["ambiente", "Se corta más madera para construir"],
   "Rescatistas de Otro País": ["transporte", "Cierran calles para que pasen los rescatistas"],
   "Reconstruir Negocios": ["ambiente", "Se construye sin cuidar la playa"],
   "Impuesto Solidario": ["educacion", "Hay menos dinero para escuelas"],
@@ -291,4 +291,37 @@ for (const p of [...DATOS.problemas, ...DATOS.desastres]) for (const l of p.leye
   const [sector, por] = DATOS.contras[l.nombre];
   delete l.efecto[sector];
   l.contra = { sector, n: DATOS.dano_contra[p.nivel], por };
+}
+
+// Cuando un sector baja a protesta (menos de 40), su gente sale a protestar y aparece como problema
+// con 3 leyes para rescatarlo. No pega al llegar ni baja cada día (ya baja por estar en protesta).
+DATOS.protestas = {
+  salud: { icono: "😷", texto: "Faltan doctores y medicinas. La gente hace fila desde la madrugada.", leyes: [
+    { nombre: "Medicinas Gratis", texto: "Medicinas gratis en todas las clínicas.", costo: { dip: 8, sen: 3, pres: 18 }, efecto: { salud: 12 }, contra: ["economia", "Comprar tantas medicinas cuesta mucho"] },
+    { nombre: "Más Médicos en Clínicas", texto: "Contratar médicos para los barrios.", costo: { dip: 7, sen: 3, pres: 12 }, efecto: { salud: 10 }, contra: ["transporte", "Las clínicas nuevas cierran calles"] },
+    { nombre: "Campaña de Salud", texto: "Pláticas y revisiones en escuelas y plazas.", costo: { dip: 5, sen: 2, pres: 8 }, efecto: { salud: 8 }, contra: ["educacion", "Las escuelas pierden horas de clase en pláticas"] } ] },
+  educacion: { icono: "📚", texto: "Maestros y alumnos marchan: no hay útiles, ni bancas, ni maestros.", leyes: [
+    { nombre: "Útiles Gratis", texto: "Útiles escolares gratis para todos.", costo: { dip: 8, sen: 3, pres: 18 }, efecto: { educacion: 12 }, contra: ["economia", "Las papelerías venden menos"] },
+    { nombre: "Escuelas de Tiempo Completo", texto: "Clases y comida hasta la tarde.", costo: { dip: 7, sen: 3, pres: 12 }, efecto: { educacion: 10 }, contra: ["transporte", "Más tráfico a la hora de salida"] },
+    { nombre: "Bibliotecas Abiertas", texto: "Bibliotecas abiertas hasta la noche.", costo: { dip: 5, sen: 2, pres: 8 }, efecto: { educacion: 8 }, contra: ["seguridad", "Las bibliotecas de noche necesitan vigilancia"] } ] },
+  seguridad: { icono: "🚨", texto: "Los vecinos cierran calles: dicen que ya no se puede salir de noche.", leyes: [
+    { nombre: "Más Patrullas", texto: "Más patrullas recorriendo las colonias.", costo: { dip: 8, sen: 3, pres: 18 }, efecto: { seguridad: 12 }, contra: ["ambiente", "Más patrullas, más humo"] },
+    { nombre: "Cámaras en las Calles", texto: "Cámaras en las esquinas más peligrosas.", costo: { dip: 7, sen: 3, pres: 12 }, efecto: { seguridad: 10 }, contra: ["salud", "La gente vive estresada con tanta cámara"] },
+    { nombre: "Vecinos Vigilantes", texto: "Grupos de vecinos que se cuidan entre ellos.", costo: { dip: 5, sen: 2, pres: 8 }, efecto: { seguridad: 8 }, contra: ["transporte", "Los vecinos ponen rejas y cierran calles"] } ] },
+  economia: { icono: "🏪", texto: "Los comerciantes cierran sus negocios en protesta: no venden nada.", leyes: [
+    { nombre: "Apoyo a Tienditas", texto: "Dinero para que las tiendas de barrio no cierren.", costo: { dip: 8, sen: 3, pres: 18 }, efecto: { economia: 12 }, contra: ["ambiente", "Más bolsas y más basura"] },
+    { nombre: "Ferias de Empleo", texto: "Ferias donde las empresas contratan gente.", costo: { dip: 7, sen: 3, pres: 12 }, efecto: { economia: 10 }, contra: ["transporte", "Las ferias tapan las calles"] },
+    { nombre: "Luz Barata para Negocios", texto: "Descuento en la luz para negocios chicos.", costo: { dip: 5, sen: 2, pres: 8 }, efecto: { economia: 8 }, contra: ["salud", "Se recorta dinero de clínicas para pagar el descuento"] } ] },
+  ambiente: { icono: "🌫️", texto: "Ambientalistas se encadenan a los árboles del centro.", leyes: [
+    { nombre: "Plantar Mil Árboles", texto: "Árboles en todas las avenidas.", costo: { dip: 8, sen: 3, pres: 18 }, efecto: { ambiente: 12 }, contra: ["transporte", "Cierran calles para plantar"] },
+    { nombre: "Días sin Auto", texto: "Un día a la semana no circulan autos.", costo: { dip: 7, sen: 3, pres: 12 }, efecto: { ambiente: 10 }, contra: ["economia", "Los negocios venden menos esos días"] },
+    { nombre: "Limpieza de Barrancas", texto: "Sacar la basura de barrancas y ríos.", costo: { dip: 5, sen: 2, pres: 8 }, efecto: { ambiente: 8 }, contra: ["seguridad", "Los policías ayudan a limpiar y descuidan las calles"] } ] },
+  transporte: { icono: "🚧", texto: "Los choferes bloquean las avenidas: nadie llega a ningún lado.", leyes: [
+    { nombre: "Más Camiones", texto: "Comprar camiones nuevos para todas las rutas.", costo: { dip: 8, sen: 3, pres: 18 }, efecto: { transporte: 12 }, contra: ["ambiente", "Más camiones, más humo"] },
+    { nombre: "Semáforos Inteligentes", texto: "Semáforos que se ajustan al tráfico.", costo: { dip: 7, sen: 3, pres: 12 }, efecto: { transporte: 10 }, contra: ["educacion", "El dinero sale de las escuelas"] },
+    { nombre: "Carril para el Camión", texto: "Un carril solo para camiones.", costo: { dip: 5, sen: 2, pres: 8 }, efecto: { transporte: 8 }, contra: ["economia", "Los negocios pierden estacionamiento"] } ] },
+};
+for (const [k, pr] of Object.entries(DATOS.protestas)) for (const l of pr.leyes) {
+  const [sector, por] = l.contra;
+  Object.assign(l, { propone: ["pres", "dip", "sen"], tipo: "normal", contra: { sector, n: DATOS.dano_contra[2], por } });
 }

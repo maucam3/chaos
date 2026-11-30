@@ -236,10 +236,13 @@ function problema(p) {
   return h("div", { class: "card problema-card" + (p.nivel == 3 ? " grave" : "") + (p.desastre ? " desastre" : "") }, h("div", { class: "problema" },
     h("div", { class: "ic" }, p.icono),
     h("div", {}, p.desastre ? h("div", { class: "aviso-desastre" }, "🌪️ ¡Desastre natural!") : null,
-      etiquetaNivel(p.nivel, p.desastre),
+      p.protesta ? h("span", { class: "nivel", style: "background:#b5541c" }, "📢 Protesta") : etiquetaNivel(p.nivel, p.desastre),
       h("h2", { style: "margin-top:4px" }, p.titulo), h("div", { class: "chico" }, p.texto),
-      h("div", { class: "golpe-txt" }, Object.entries(danos).map(([k, v]) => h("span", { class: "dano" }, `${SECT[k].icono} ${SECT[k].nombre} −${v}`))),
-      p.desde && est.dia > p.desde ? h("div", { class: "goteo" }, `🔥 Sin resolver desde el día ${p.desde}: le baja ${SECT[p.sector].icono} −${GOTEO[p.nivel]} cada día`) : null)));
+      p.protesta
+        ? h("div", { class: "goteo" }, `😡 Mientras protesten, ${SECT[p.sector].icono} ${SECT[p.sector].nombre} baja extra cada día. Si sube a 55, se calman solos.`)
+        : h("div", { class: "golpe-txt" }, Object.entries(danos).map(([k, v]) => h("span", { class: "dano" }, `${SECT[k].icono} ${SECT[k].nombre} −${v}`))),
+      p.regreso ? h("div", { class: "goteo" }, "🩹 Regresó porque la ley anterior fue un parche.") : null,
+      Motor.goteo(p) && p.desde && est.dia > p.desde ? h("div", { class: "goteo" }, `🔥 Sin resolver desde el día ${p.desde}: le baja ${SECT[p.sector].icono} −${Motor.goteo(p)} cada día`) : null)));
 }
 
 const textoEfecto = (ef, mult = 1) => Object.entries(ef).map(([k, v]) => `${SECT[k].icono} ${v > 0 ? "+" + Math.round(v * mult) : v}`).join("  ");
@@ -520,7 +523,7 @@ function pantallaCiudad(e) {
     h("div", { class: "chico", style: "margin:-6px 0 12px" }, "😊 bien · 😟 molesto · 😡 protesta (baja 1 extra al día) · 💀 colapso (baja 2 extra)"),
     monedas(e),
     e.abiertos.length ? h("div", { class: "card" }, h("h3", {}, "🔥 Problemas sin resolver"),
-      e.abiertos.map(x => h("p", { style: "margin:4px 0" }, `${x.icono} ${x.titulo} · baja ${SECT[x.sector].icono} −${GOTEO[x.nivel]} al día`))) : null,
+      e.abiertos.map(x => h("p", { style: "margin:4px 0" }, `${x.icono} ${x.titulo}${Motor.goteo(x) ? ` · baja ${SECT[x.sector].icono} −${Motor.goteo(x)} al día` : " · 📢 protesta"}`))) : null,
     p ? h("div", { class: "card peticion" }, h("h3", {}, "📣 Petición"), h("p", {}, p.texto),
       h("div", { class: "chico" }, `Antes de que acabe el día ${p.hasta} · Premio: ${p.premio.texto}`)) : null,
     h("details", { class: "card bitacora" }, h("summary", {}, "📰 Qué ha pasado"),
