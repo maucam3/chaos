@@ -59,16 +59,16 @@ const Tutorial = (() => {
       texto: "🙋 Ahora decidan quién la presenta. Paga un poquito y su cámara vota primero. Hoy toquen «Diputados»." };
 
     if (e.fase === "camara1") return { id: "apoyo1", resaltar: ".apoyo.a3", permitir: b => b.dataset.nivel === "3",
-      texto: `🗳️ ${ROL[t].n} vota. Cada botón dice cuánto cuesta, cómo saldría la ley y cuánto te queda. Hoy toca «💪 Mucho apoyo».` };
+      texto: `🗳️ ${ROL[t].n} vota. Lo que ponen las 2 cámaras se suma: cada una aporta la mitad de la ley. Cada botón dice cuánto cuesta y cuánto te queda. Hoy toca «💪 Mucho apoyo».` };
 
     if (e.fase === "camara2") return { id: "apoyo2", resaltar: ".apoyo.a1", permitir: b => b.dataset.nivel === "1",
       texto: `🗳️ Ahora vota la otra cámara: ${ROL[t].n}. Para guardar para mañana, hoy toca «✅ Mínimo».` };
 
     if (e.fase === "firma") return { id: "firma", resaltar: ".apoyo.a1", permitir: b => b.dataset.nivel === "1",
-      texto: "✍️ El Presidente firma la ley para publicarla (o pone veto y la regresa). Toca «✅ Mínimo»." };
+      texto: "✍️ El Presidente firma para publicarla (o pone veto). Lo que pone decide si se aplica bien: con poco es un parche y el problema puede regresar. Toca «✅ Mínimo»." };
 
     if (e.fase === "resultado") return { id: "resultado", resaltar: ".card.centro", permitir: boton("Ver el final"),
-      texto: "🎉 ¡Su primera ley! Salió Buena: es el promedio del apoyo de los 3 (mucho + mínimo + mínimo). Toquen «Ver el final»." };
+      texto: "🎉 ¡Su primera ley! Aquí ven cómo salió: Diputados puso mucho y Senadores el mínimo, así que ayuda bien. El Presidente puso el mínimo: es un parche. Toquen «Ver el final»." };
 
     return null;
   }
@@ -125,11 +125,11 @@ const Tutorial = (() => {
         h("ul", { class: "trabajo", style: "padding-left:22px" },
           h("li", {}, "Leer el diario del día."),
           h("li", {}, "Elegir una ley entre todos y decidir quién la presenta."),
-          h("li", {}, "Votar en las 2 cámaras escogiendo cuánto apoyo poner."),
-          h("li", {}, "Firmar y publicar la ley. Sale con el promedio del apoyo de todos."))),
+          h("li", {}, "Votar en las 2 cámaras: lo que ponen se suma y decide cuánto ayuda y cuánto perjudica la ley."),
+          h("li", {}, "Firmar y publicar: el Presidente decide si la ley se aplica bien."))),
       h("div", { class: "card" }, h("h2", { style: "margin-bottom:6px" }, "En el juego también pasa:"),
         h("ul", { class: "trabajo", style: "padding-left:22px" },
-          h("li", {}, "🩹 Una ley Básica es un parche: el problema puede regresar. Buena casi nunca; Excelente nunca."),
+          h("li", {}, "🩹 Si el Presidente firma con poco, es un parche: el problema puede regresar."),
           h("li", {}, "❌ Si rechazan una ley, pierden lo gastado, pero pueden escoger otra ese día."),
           h("li", {}, "✏️ La 2ª cámara puede hacerle cambios para quitarle el efecto secundario."),
           h("li", {}, "🔥 Si no resuelven un problema, se queda y sigue bajando. A veces llegan 2 en un día: escojan cuál atender."),

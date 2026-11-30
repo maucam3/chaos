@@ -259,6 +259,16 @@ function contraLey(l) {
 const textoSecundario = l => { const x = Motor.secundario(l);
   return `🎲 ${x.prob} %: ${x.texto} (${textoEfecto(x.efecto)})`; };
 
+// Cómo queda la ley con el apoyo de las cámaras (lista de niveles; cada cámara aporta la mitad).
+function efectoCon(ley, niveles) {
+  const mult = niveles.reduce((a, n) => a + APOYO[n].mult, 0) / 2;
+  const cf = niveles.reduce((a, n) => a + CONTRA[n], 0) / 2;
+  const ben = Object.entries(ley.efecto).map(([k, v]) => `${SECT[k].icono} +${Math.round(v * mult)}`).join("  ");
+  const d = Math.round(ley.contra.n * cf);
+  return ben + (d ? `  ${SECT[ley.contra.sector].icono} −${d}` : `  (sin lado malo)`);
+}
+const IC_AP = ["", "✅", "👍", "💪"];
+
 // Los 3 botones de apoyo: cuánto cuesta, cómo saldría la ley y cuánto te queda.
 function botonesApoyo(e, rol, tipo, extra = {}) {
   const min = Motor.minimo(e, rol), tengo = e.monedas[rol];
@@ -267,18 +277,47 @@ function botonesApoyo(e, rol, tipo, extra = {}) {
     const costo = Motor.costoApoyo(min, n), ap = APOYO[n], alcanza = costo <= tengo;
     return h("button", { class: "btn apoyo a" + n, "data-nivel": n, disabled: !alcanza, onclick: () => accion(rol, tipo, { nivel: n, ...extra }) },
       h("span", { class: "a-fila" }, h("span", { class: "a-tit" }, `${ic[n]} ${ap.n}`), h("span", { class: "a-costo" }, `${ROL[rol].mic} ${costo}`)),
-      h("span", { class: "a-det" }, alcanza ? `${ap.calidad}: ${textoEfecto(e.ley.efecto, ap.mult)}${Motor.danoContra(e.ley, n) ? `  ${SECT[e.ley.contra.sector].icono} −${Motor.danoContra(e.ley, n)}` : ""}` : "No te alcanza"),
-      alcanza && PARCHE[n] ? h("span", { class: "a-det" }, `🩹 ${PARCHE[n]} % de que el problema regrese`) : null,
+      h("span", { class: "a-det" }, alcanza ? detalleApoyo(e, rol, tipo, n) : "No te alcanza"),
+      alcanza && (tipo === "firmar" || e.ley.tipo === "senado") ? h("span", { class: "a-det" },
+        PARCHE[n] ? `🩹 ${PARCHE[n]} % de que el problema regrese` : "✅ Se aplica bien: el problema no regresa") : null,
       alcanza ? h("span", { class: "a-det" }, `Te quedan ${tengo - costo} para mañana`) : null);
   }));
 }
 
+// Qué dice cada botón: las cámaras deciden cuánto ayuda y perjudica; el Presidente, si se aplica bien.
+function detalleApoyo(e, rol, tipo, n) {
+  if (tipo === "firmar") return "Decide si la ley se aplica bien";
+  if (e.ley.tipo === "senado") return `La ley queda: ${efectoCon(e.ley, [n, n])}`;
+  const otra = rol === "dip" ? "sen" : "dip", prev = e.tramite.apoyo && e.tramite.apoyo[otra];
+  return prev ? `La ley queda: ${efectoCon(e.ley, [prev, n])}` : `Tu mitad: ${efectoCon(e.ley, [n])}`;
+}
+
 function apoyoHastaAhora(e) {
-  const t = e.tramite;
-  if (!t || !t.niveles.length) return null;
-  const prom = Motor.calidadDe(t);
-  return h("div", { class: "chico", style: "margin:4px 0 8px" },
-    `La ley sale con el promedio del apoyo de todos. Hasta ahora va: ${prom.calidad}.`);
+  const a = (e.tramite && e.tramite.apoyo) || {};
+  const ya = ["dip", "sen"].filter(r => a[r]);
+  const txt = e.ley.tipo === "senado"
+    ? "Solo vota el Senado: su apoyo decide cuánto ayuda la ley y si se aplica bien."
+    : "Lo que ponen las 2 cámaras se suma (cada una aporta la mitad). El Presidente decide si se aplica bien.";
+  return h("div", { class: "chico", style: "margin:4px 0 8px" }, txt,
+    ya.length ? h("div", { style: "margin-top:4px;font-weight:800" },
+      "Hasta ahora: " + ya.map(r => `${ROL[r].mic} ${ROL[r].n} puso ${IC_AP[a[r]]} ${APOYO[a[r]].n}`).join(" · ")) : null);
+}
+
+// En el resultado: quién puso cuánto y qué causó.
+function cuentaLey(r) {
+  const a = r.apoyo, prom = (a.dip + a.sen) / 2;
+  const ayuda = prom >= 3 ? "ayuda al máximo" : prom >= 2.5 ? "ayuda muy bien" : prom >= 2 ? "ayuda bien" : prom > 1 ? "ayuda un poco más" : "ayuda lo básico";
+  const cf = (CONTRA[a.dip] + CONTRA[a.sen]) / 2;
+  const pega = cf >= 1 ? "su lado malo pega completo" : cf >= 0.75 ? "su lado malo pega casi completo" : cf >= 0.5 ? "su lado malo pega la mitad" : cf > 0 ? "su lado malo pega poquito" : "no tiene lado malo";
+  const fila = (txt, res) => h("div", { class: "cl-fila" }, h("div", {}, txt), h("div", { class: "cl-res" }, "→ " + res));
+  return h("div", { class: "cuenta-ley" },
+    h("div", { class: "cl-tit" }, "🗳️ Cómo salió"),
+    r.senadoSolo
+      ? fila(`${ROL.sen.mic} Solo el Senado: ${IC_AP[a.sen]} ${APOYO[a.sen].n}`, `${ayuda}, ${pega}`)
+      : fila(`${ROL.dip.mic} Diputados: ${IC_AP[a.dip]} ${APOYO[a.dip].n} + ${ROL.sen.mic} Senadores: ${IC_AP[a.sen]} ${APOYO[a.sen].n}`, `${ayuda}, ${pega}`),
+    r.senadoSolo ? null
+      : r.vetoSuperado ? fila("✋ Le ganaron el veto al Presidente", "no le pone dinero: se aplica a medias")
+      : fila(`${ROL.pres.mic} Presidente firmó: ${IC_AP[a.pres]} ${APOYO[a.pres].n}`, r.parche ? `es un parche: ${r.parche} % de que el problema regrese` : "se aplica bien: el problema no regresa"));
 }
 
 function leyActual(e) {
@@ -468,7 +507,7 @@ function panelVotacion(e, cam) {
 function panelFirma(e) {
   const min = Motor.minimo(e, "pres"), tengo = e.monedas.pres;
   const cuerpo = [...cabeza("pres", "¿Firmas la ley?"), leyActual(e), monedas(e, "pres"),
-    h("div", { class: "chico" }, "Si la firmas, se publica. ¿Con cuánto apoyo? Si pones veto, la regresas."),
+    h("div", { class: "chico" }, "Si la firmas, se publica. Lo que pongas decide si se aplica bien: con poco es un parche y el problema puede regresar. Si pones veto, la regresas."),
     apoyoHastaAhora(e), botonesApoyo(e, "pres", "firmar")];
   if (tengo < min) cuerpo.push(h("p", {}, `Necesitas ${min} de dinero y tienes ${tengo}. Solo puedes poner veto.`));
   cuerpo.push(h("button", { class: "btn rojo", style: "margin-top:8px", onclick: () => accion("pres", "vetar") }, "✋ Poner veto"));
@@ -490,11 +529,11 @@ function pantallaResultado(e) {
     h("div", { class: "card centro" },
       h("div", { class: "sello " + (r.ok ? "ok" : "no") }, r.ok ? (r.tipo === "senado" ? "APROBADA" : "PUBLICADA") : "NO PASÓ"),
       h("h2", {}, r.ley || "Sin ley"),
-      r.ok ? h("p", {}, "Calidad: ", h("b", {}, r.calidad)) : h("p", {}, r.motivo),
+      r.ok ? (r.apoyo ? cuentaLey(r) : null) : h("p", {}, r.motivo),
       r.secundario ? h("div", { class: "secundario si" }, `🎲 Efecto secundario: ${r.secundario.texto}`) : null,
       r.ok && r.conCambios ? h("div", { class: "chico", style: "margin-top:4px" }, "✏️ Con los cambios ya no tuvo efecto secundario.")
         : r.ok && r.sinSecundario ? h("div", { class: "chico", style: "margin-top:4px" }, "🎲 Esta vez no hubo efecto secundario.") : null,
-      r.ok && r.parche ? h("div", { class: "parche" }, `🩹 Salió ${r.calidad}: es un parche. Hay ${r.parche} % de que el problema regrese en unos días.`) : null,
+      r.ok && r.parche ? h("div", { class: "parche" }, `🩹 Es un parche: hay ${r.parche} % de que el problema regrese en unos días.`) : null,
       r.premio ? h("div", { class: "premio" }, `📣 ¡Cumplieron la petición! Premio: ${r.premio}`) : null,
       sectoresAfectados(r)),
     ciudad(e, r.cambios),

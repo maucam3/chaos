@@ -16,8 +16,8 @@ const PROB_EXTRA = 20;       // % de días (desde el 2) en que llega un segundo 
 const GOTEO = { 1: 1, 2: 1, 3: 2 };
 // Periodo extraordinario (Art. 67 y 78): una 2ª ley el mismo día. Cada rol paga esta cuota extra.
 const CUOTA_EXTRA = { dip: 3, sen: 1, pres: 6 };
-// Parche: % de que el problema regrese días después, según cómo salió la ley (Básica, Buena, Excelente).
-const PARCHE = { 1: 30, 2: 10, 3: 0 };
+// Parche: % de que el problema regrese días después, según lo que puso el Presidente al firmar.
+const PARCHE = { 1: 50, 2: 20, 3: 0 };
 // Lado malo de la ley: qué parte del daño pega según cómo salió (Básica todo, Buena la mitad, Excelente nada).
 const CONTRA = { 1: 1, 2: 0.5, 3: 0 };
 // Apoyo: cada cámara (y el Presidente al firmar) escoge cuánto apoyo pone.
@@ -141,7 +141,7 @@ const Motor = (() => {
         texto: `Los de ${nombreSector(bajo)} piden: «¡Súbannos a ${meta}!»`, plazo: "3 días" };
     }
     if (tipo === "excelente") return { tipo, hasta: s.dia + 3, premio,
-      texto: "Un periódico reta al gobierno: «A ver si publican una ley Excelente»", plazo: "3 días" };
+      texto: "Un periódico reta al gobierno: «A ver si publican una ley Excelente» (las 2 cámaras y el Presidente con mucho apoyo)", plazo: "3 días" };
     return { tipo, sector: bajo, hasta: s.dia + 2, premio,
       texto: `Los de ${nombreSector(bajo)} piden una ley que los ayude`, plazo: "2 días" };
   }
@@ -320,14 +320,23 @@ const Motor = (() => {
   }
 
   // Calidad = promedio del apoyo que puso cada quien (1 a 3), redondeado.
-  function calidadDe(t) {
-    const n = t.niveles.length ? Math.round(t.niveles.reduce((a, b) => a + b, 0) / t.niveles.length) : 1;
-    return APOYO[Math.min(3, Math.max(1, n))];
+  function calidadDe(t, ley) {
+    // Como en la realidad: lo que ponen las 2 cámaras se suma (cada una aporta la mitad) y decide
+    // cuánto ayuda y cuánto perjudica la ley. Lo que pone el Presidente al firmar decide si se aplica
+    // bien (si no le pone dinero, es un parche y el problema puede regresar).
+    const a = t.apoyo || {};
+    const sen = a.sen || 1, dip = (ley && ley.tipo === "senado") ? sen : (a.dip || 1);
+    const pres = a.pres || ((ley && ley.tipo === "senado") ? sen : 1);
+    const mult = (APOYO[dip].mult + APOYO[sen].mult) / 2;
+    const cf = (CONTRA[dip] + CONTRA[sen]) / 2;
+    const prom = (dip + sen) / 2;
+    const calidad = prom >= 3 ? "Excelente" : prom >= 2 ? "Buena" : "Básica";
+    return { dip, sen, pres, mult, cf, parche: PARCHE[pres], calidad };
   }
 
   function publicar(s) {
     const t = s.tramite;
-    const ap = calidadDe(t);
+    const ap = calidadDe(t, s.ley);
     const mult = ap.mult;
     let cambios = {};
     for (const [k, v] of Object.entries(s.ley.efecto)) {
@@ -339,7 +348,7 @@ const Motor = (() => {
     const gasto = s.antesLey ? resta(s.antesLey, s.monedas) : {};
     // Lado malo de la ley: pega según la calidad
     let contra = null;
-    const dc = danoContra(s.ley, ap.id);
+    const dc = Math.round(s.ley.contra.n * ap.cf);
     if (dc) {
       const k = s.ley.contra.sector;
       s.sectores[k] = recortar(s.sectores[k] - dc);
@@ -357,11 +366,12 @@ const Motor = (() => {
     }
     s.abiertos = s.abiertos.filter(p => p.id !== s.problema.id);   // problema resuelto
     // Parche: si la ley salió floja, el problema puede regresar en 2 a 4 días
-    if (!s.problema.protesta && Math.random() * 100 < PARCHE[ap.id]) s.regresos.push({ id: s.problema.id, dia: s.dia + 2 + Math.floor(Math.random() * 3) });
+    if (!s.problema.protesta && Math.random() * 100 < ap.parche) s.regresos.push({ id: s.problema.id, dia: s.dia + 2 + Math.floor(Math.random() * 3) });
     s.stats.aprobadas += 1;
-    s.resultado = { ok: true, ley: s.ley.nombre, tipo: s.ley.tipo, calidad: ap.calidad, nivel: ap.id, cambios, base, gasto, contra,
-      contraPor: s.ley.contra.por, parche: PARCHE[ap.id], secundario: secRes, sinSecundario: !secRes, conCambios: !!t.sinSecundario };
-    const pr = revisarPeticion(s, ap.calidad);
+    s.resultado = { ok: true, ley: s.ley.nombre, tipo: s.ley.tipo, calidad: ap.calidad, apoyo: { dip: ap.dip, sen: ap.sen, pres: ap.pres },
+      senadoSolo: s.ley.tipo === "senado", vetoSuperado: !!(t.veto && !t.apoyo.pres), cambios, base, gasto, contra,
+      contraPor: s.ley.contra.por, parche: ap.parche, secundario: secRes, sinSecundario: !secRes, conCambios: !!t.sinSecundario };
+    const pr = revisarPeticion(s, ap.calidad === "Excelente" && ap.pres === 3 ? "Excelente" : ap.calidad);
     if (pr) { s.resultado.premio = pr.texto; s.resultado.premioCambios = pr.cambios; s.resultado.premioMonedas = pr.monedas;
       s.resultado.cambios = sumar(s.resultado.cambios, pr.cambios); }
     s.ayer = { ok: true, ley: s.ley.nombre, calidad: ap.calidad };
@@ -404,7 +414,7 @@ const Motor = (() => {
     if (!APOYO[nivel]) return "¿Cuánto apoyo?";
     const costo = costoApoyo(minimo(s, rol), nivel);
     if (costo > s.monedas[rol]) return "No te alcanza para ese apoyo.";
-    s.monedas[rol] -= costo; s.tramite.niveles.push(nivel);
+    s.monedas[rol] -= costo; s.tramite.niveles.push(nivel); s.tramite.apoyo[rol] = nivel;
     return null;
   }
 
@@ -473,7 +483,7 @@ const Motor = (() => {
         if (s.monedas[quien] < cuota) return `A ${ROLES[quien]} no le alcanza para presentarla.`;
         s.monedas[quien] -= cuota;
         s.ley = ley;
-        s.tramite = { propuso: quien, niveles: [], modificada: false };
+        s.tramite = { propuso: quien, niveles: [], apoyo: {}, modificada: false };
         const primera = camaraInicial(ley, quien, a.camara);
         s.tramite.primera = primera;
         if (ley.tipo === "senado") s.fase = "senado";
@@ -534,7 +544,7 @@ const Motor = (() => {
         if (req > s.monedas[rol]) return `Para ganarle al veto necesitas ${req}.`;
         s.monedas[rol] -= req; v[rol] = req;
         log(s, `${ROLES[rol]} vota contra el veto.`);
-        if (Object.values(v).every(x => x != null)) { log(s, "Le ganaron al veto: la ley se publica."); s.tramite.niveles.push(1); publicar(s); }
+        if (Object.values(v).every(x => x != null)) { log(s, "Le ganaron al veto: la ley se publica."); publicar(s); }
         return null;
       }
     }
