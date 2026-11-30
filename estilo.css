@@ -249,3 +249,6 @@ body.con-globo #app { padding-bottom: 230px; }
 .goteo { margin-top: 4px; font-weight: 800; font-size: 14px; color: #b5541c; }
 .abiertos { border-color: #e2483d; }
 .abiertos .chips { flex-wrap: wrap; }
+
+/* ---- periodo extraordinario (v13) ---- */
+.card.extra { border-color: var(--f2); }

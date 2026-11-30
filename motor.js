@@ -13,7 +13,9 @@ const PROB_EVENTO = 50;      // % de días (desde el 2) con evento
 const PROB_PETICION = 35;    // % de días sin petición en que llega una
 const MAX_ABIERTOS = 5;      // problemas sin resolver que se pueden juntar
 const PROB_EXTRA = 20;       // % de días (desde el 2) en que llega un segundo problema
-const GOTEO = { 1: 1, 2: 1, 3: 2 };   // lo que baja cada día un problema sin resolver, según su nivel
+const GOTEO = { 1: 1, 2: 1, 3: 2 };
+// Periodo extraordinario (Art. 67 y 78): una 2ª ley el mismo día. Cada rol paga esta cuota extra.
+const CUOTA_EXTRA = { dip: 3, sen: 1, pres: 6 };
 // Apoyo: cada cámara (y el Presidente al firmar) escoge cuánto apoyo pone.
 // costo = mínimo × factor. La ley sale con el promedio del apoyo de todos.
 const APOYO = {
@@ -202,6 +204,7 @@ const Motor = (() => {
     }
     s.diario = d;
     s.problema = s.nuevo;
+    s.extraHoy = false; s.resultadoPrevio = null;
     s.ley = null; s.tramite = null; s.resultado = null; s.elegida = null;
     s.fase = "diario";
     revisarCrisis(s);
@@ -264,7 +267,7 @@ const Motor = (() => {
     }
     s.abiertos = s.abiertos.filter(p => p.id !== s.problema.id);   // problema resuelto
     s.stats.aprobadas += 1;
-    s.resultado = { ok: true, ley: s.ley.nombre, calidad: ap.calidad, cambios, secundario: secRes, sinSecundario: !secRes };
+    s.resultado = { ok: true, ley: s.ley.nombre, tipo: s.ley.tipo, calidad: ap.calidad, cambios, secundario: secRes, sinSecundario: !secRes };
     s.resultado.premio = revisarPeticion(s, ap.calidad);
     s.ayer = { ok: true, ley: s.ley.nombre, calidad: ap.calidad };
     s.historial.push({ dia: s.dia, problema: s.problema.titulo, nivel: s.problema.nivel, desastre: !!s.problema.desastre, ley: s.ley.nombre, ok: true, calidad: ap.calidad });
@@ -310,6 +313,15 @@ const Motor = (() => {
     return null;
   }
 
+  // ¿Se puede abrir un periodo extraordinario? true o el motivo por el que no.
+  function puedeExtra(s) {
+    if (s.extraHoy) return "Ya hubo periodo extraordinario hoy.";
+    if (!s.abiertos.length) return "No hay problemas pendientes.";
+    const falta = ORDEN.find(r => s.monedas[r] < CUOTA_EXTRA[r]);
+    if (falta) return `A ${ROLES[falta]} no le alcanza para el periodo extraordinario.`;
+    return true;
+  }
+
   // Ejecuta una acción. Devuelve un texto de error o null si salió bien.
   function accion(s, rol, a) {
     const tipo = a.tipo, fase = s.fase;
@@ -330,6 +342,10 @@ const Motor = (() => {
     if (fase === "evento_res" && tipo === "continuar") { s.fase = "elegir"; return null; }
 
     if (fase === "elegir") {
+      if (tipo === "dejar" && s.extraHoy) {   // en periodo extraordinario: terminar el día sin otra ley
+        for (const r in CUOTA_EXTRA) s.monedas[r] += CUOTA_EXTRA[r];   // no hubo sesión: se regresa la cuota
+        s.resultado = s.resultadoPrevio; s.fase = "resultado"; return null;
+      }
       if (tipo === "dejar") { s.problema = s.nuevo; s.ley = null; fracaso(s, "nadie propuso una ley."); return null; }
       if (tipo === "elegir") {
         const p = s.abiertos.find(x => x.id === (a.problema || s.nuevo.id));
@@ -416,6 +432,17 @@ const Motor = (() => {
       }
     }
 
+    if (tipo === "extraordinario" && fase === "resultado") {
+      const e = puedeExtra(s);
+      if (e !== true) return e;
+      for (const r in CUOTA_EXTRA) s.monedas[r] -= CUOTA_EXTRA[r];
+      s.extraHoy = true; s.resultadoPrevio = s.resultado;
+      s.ley = null; s.tramite = null; s.resultado = null; s.elegida = null;
+      s.fase = "elegir";
+      log(s, "🏛️ Periodo extraordinario: el Congreso se reúne para hacer otra ley hoy.");
+      return null;
+    }
+
     if (tipo === "siguiente" && fase === "resultado") {
       if (s.dia >= s.dias) terminar(s);
       else { recargar(s); empezarDia(s); }
@@ -424,5 +451,5 @@ const Motor = (() => {
     return "Ahora no se puede hacer eso.";
   }
 
-  return { nueva, accion, turno, general, minimo, animo, camaraInicial, costoApoyo, secundario, calidadDe, goteo };
+  return { nueva, accion, turno, general, minimo, animo, camaraInicial, costoApoyo, secundario, calidadDe, goteo, puedeExtra };
 })();

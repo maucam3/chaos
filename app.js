@@ -333,6 +333,7 @@ function pantallaElegir(e) {
           `${x.icono} ${x.titulo}${x.desde === e.dia ? " · nuevo" : ""}`)))) : null,
     problema(p),
     h("div", { class: "card turno" },
+      e.extraHoy ? h("div", { class: "etiqueta", style: "background:var(--f2);color:#1d2a33;margin-bottom:6px" }, "🏛️ Periodo extraordinario: 2ª ley del día") : null,
       todos("📜 Elijan una ley"),
       p.leyes.map((l, i) => h("div", { class: "ley" + (l.tipo === "senado" ? " exclusiva" : "") },
         h("h3", {}, l.nombre), etiquetaTipo(l), h("p", {}, l.texto), efectos(l.efecto),
@@ -340,8 +341,8 @@ function pantallaElegir(e) {
         h("div", { class: "secundario" }, textoSecundario(l)),
         h("button", { class: "btn mini", onclick: () => accion(null, "elegir", { problema: p.id, ley: i }) }, "👉 Elegir esta"))),
       h("button", { class: "btn blanco", style: "margin-top:12px", onclick: () => {
-        if (confirm("¿No hacer ninguna ley hoy? Los problemas van a empeorar.")) accion(null, "dejar");
-      } }, "No hacer ley hoy"))];
+        if (e.extraHoy || confirm("¿No hacer ninguna ley hoy? Los problemas van a empeorar.")) accion(null, "dejar");
+      } }, e.extraHoy ? "Terminar el día sin otra ley" : "No hacer ley hoy"))];
 }
 
 function pantallaPresentar(e) {
@@ -415,7 +416,7 @@ function pantallaResultado(e) {
   const r = e.resultado, ultimo = e.dia >= e.dias;
   return [
     h("div", { class: "card centro" },
-      h("div", { class: "sello " + (r.ok ? "ok" : "no") }, r.ok ? (e.ley.tipo === "senado" ? "APROBADA" : "PUBLICADA") : "NO PASÓ"),
+      h("div", { class: "sello " + (r.ok ? "ok" : "no") }, r.ok ? (r.tipo === "senado" ? "APROBADA" : "PUBLICADA") : "NO PASÓ"),
       h("h2", {}, r.ley || "Sin ley"),
       r.ok ? h("p", {}, "Calidad: ", h("b", {}, r.calidad)) : h("p", {}, r.motivo),
       efectos(r.cambios),
@@ -423,7 +424,20 @@ function pantallaResultado(e) {
       r.ok && r.sinSecundario ? h("div", { class: "chico", style: "margin-top:4px" }, "🎲 Esta vez no hubo efecto secundario.") : null,
       r.premio ? h("div", { class: "premio" }, `📣 ¡Cumplieron la petición! Premio: ${r.premio}`) : null),
     ciudad(e, r.cambios),
+    tarjetaExtra(e),
     h("button", { class: "btn", onclick: () => accion(null, "siguiente") }, ultimo ? "🏁 Ver el final" : "☀️ Siguiente día")];
+}
+
+// Periodo extraordinario: otra ley el mismo día, pagando una cuota extra.
+function tarjetaExtra(e) {
+  if (e.extraHoy || !e.abiertos.length) return null;
+  const puede = Motor.puedeExtra(e);
+  const cuota = ORDEN_ROLES.map(r => `${ROL[r].mic} ${CUOTA_EXTRA[r]}`).join("  ");
+  return h("div", { class: "card extra" },
+    h("h3", {}, "🏛️ ¿Periodo extraordinario?"),
+    h("div", { class: "chico" }, `Quedan ${e.abiertos.length} problema${e.abiertos.length > 1 ? "s" : ""} sin resolver. Pueden hacer otra ley hoy, pero cada rol paga: ${cuota} (si al final no hacen ley, se les regresa).`),
+    h("button", { class: "btn naranja", style: "margin-top:8px", disabled: puede !== true, onclick: () => accion(null, "extraordinario") },
+      puede === true ? "🏛️ Hacer otra ley hoy" : puede));
 }
 
 // ---------- pantalla de la ciudad (botón 🏙️) ----------

@@ -129,6 +129,7 @@ const Tutorial = (() => {
       h("div", { class: "card" }, h("h2", { style: "margin-bottom:6px" }, "En el juego también pasa:"),
         h("ul", { class: "trabajo", style: "padding-left:22px" },
           h("li", {}, "🔥 Si no resuelven un problema, se queda y sigue bajando. A veces llegan 2 en un día: escojan cuál atender."),
+          h("li", {}, "🏛️ Periodo extraordinario: pagando extra pueden hacer una 2ª ley el mismo día."),
           h("li", {}, "🎲 Las leyes pueden tener efectos secundarios, buenos o malos."),
           h("li", {}, "⚡ Eventos: pasa algo y un rol decide Sí o No. A veces trae consecuencias días después."),
           h("li", {}, "😡 Si descuidan un sector, se pone molesto, luego protesta y baja más cada día."),
