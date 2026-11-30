@@ -211,3 +211,26 @@ body.con-globo #app { padding-bottom: 230px; }
 .problema-card.desastre.grave { border-color: #6b1d1d; box-shadow: 0 4px 0 #3d0f0f; }
 .aviso-desastre { font-weight: 800; color: #b5541c; font-size: 14px; letter-spacing: .5px; text-transform: uppercase; margin-bottom: 2px; }
 .golpe-txt .dano { display: inline-block; white-space: nowrap; margin-right: 10px; }
+
+/* ---- pantallas separadas (v11) ---- */
+.btn-ciudad { position: relative; font-size: 22px; line-height: 1; background: var(--papel); border: 3px solid var(--linea); border-radius: 12px; padding: 4px 7px; cursor: pointer; }
+.globito { position: absolute; top: -8px; right: -8px; background: #e2483d; color: #fff; font: 800 12px "Baloo 2", system-ui, sans-serif; border: 2px solid var(--linea); border-radius: 999px; min-width: 20px; height: 20px; display: grid; place-items: center; }
+.diario { background: #fbf6e9; color: #1d2a33; }
+.diario p { margin: 8px 0; line-height: 1.35; }
+.diario-cab { display: flex; justify-content: space-between; font-weight: 800; letter-spacing: .5px; border-bottom: 3px double #1d2a33; padding-bottom: 6px; margin-bottom: 6px; }
+.diario .hoy { display: flex; gap: 10px; align-items: center; background: #fff; border: 2px solid #1d2a33; border-radius: 14px; padding: 8px 10px; margin-top: 10px; }
+.diario .hoy .ic { font-size: 32px; }
+.diario .chico, .diario .hoy .chico { color: #5f6b73; }
+.evento-ic { font-size: 64px; text-align: center; line-height: 1.1; margin: 8px 0 4px; }
+.evento-txt { font-size: 18px; font-weight: 600; text-align: center; }
+.botones.dos { grid-template-columns: 1fr 1fr; }
+.presentar { display: grid; gap: 8px; margin: 10px 0; }
+.btn.presenta { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 0; }
+.btn.presenta .p-quien { font-size: 18px; }
+.btn.presenta .p-det { font-size: 14px; font-weight: 600; opacity: .9; }
+.premio { margin-top: 10px; font-weight: 800; background: #fff3b0; color: #1d2a33; border: 2px solid var(--linea); border-radius: 12px; padding: 6px 10px; }
+.peticion { border-color: var(--f2); }
+.sector.protesta { outline: 3px solid #e2483d; outline-offset: -3px; border-radius: 12px; }
+.sector.colapso { outline: 3px solid #6b1d1d; outline-offset: -3px; border-radius: 12px; background: rgba(107, 29, 29, .12); }
+.monedas { margin-bottom: 12px; } .monedas.una { grid-template-columns: 1fr; }
+.centro .efectos { justify-content: center; } .centro .efecto { font-size: 17px; padding: 3px 12px; }

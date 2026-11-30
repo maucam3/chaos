@@ -5,7 +5,7 @@ const Tutorial = (() => {
   let ultimoPaso = null;
 
   function empezar() {
-    est = Motor.nueva(1, {}, { problema: PROBLEMA });
+    est = Motor.nueva(1, {}, { problema: PROBLEMA, sinEventos: true });
     est.tutorial = true;
     est.ui = { vioRoles: false, enMano: null, enJuego: true, tut: 0, pasaVistos: 0 };
     borrador = {};
@@ -24,28 +24,37 @@ const Tutorial = (() => {
   function pasoActual(e) {
     if (e.fase === "fin") return null;
     if (!e.ui.vioRoles) return { id: "roles", resaltar: ".rol-card", permitir: boton("A jugar"),
-      texto: "👋 ¡Bienvenido! Aquí están los 3 roles del juego. Léelos y luego toca «¡A jugar!» hasta abajo." };
+      texto: "👋 ¡Bienvenido! Estos son los 3 roles. Léanlos y toquen «¡A jugar!» hasta abajo." };
+    if (e.ui.verCiudad) return { id: "ciudad", resaltar: ".btn.blanco", permitir: boton("Volver al juego"),
+      texto: "🏙️ Aquí ven la ciudad, las monedas y lo que ha pasado. Toquen «Volver al juego»." };
 
     const t = Motor.turno(e);
     if (t && e.ui.enMano !== t) {
       const primera = !e.ui.pasaVistos;
       return { id: "pasa-" + e.fase, resaltar: ".pasa .btn", permitir: boton("vamos"),
         texto: primera
-          ? `📱 Esta pantalla sale cada vez que le toca a otra persona. Pásale el cel a ${ROL[t].n} y que toque el botón.`
+          ? `📱 Esta pantalla sale cuando le toca a una sola persona. Pásenle el cel a ${ROL[t].n} y que toque el botón.`
           : `📱 Ahora le toca a ${ROL[t].n}. Pásale el cel y que toque el botón.` };
     }
 
-    if (e.fase === "proponer") {
+    if (e.fase === "diario") return { id: "diario", resaltar: ".diario", permitir: boton("Continuar"),
+      texto: "📰 Cada día empieza con el diario: qué pasó en la ciudad y qué problema llegó. Toquen «Continuar»." };
+
+    if (e.fase === "elegir") {
       const pasos = [
-        { resaltar: ".top", texto: "😊 Esta barra es la felicidad de la ciudad. Si baja a 30, ¡pierden! Su trabajo es subirla." },
-        { resaltar: ".problema-card", texto: "🗑️ Este es el problema de hoy. Es de nivel Leve: los leves salen seguido; los graves salen poco pero pegan fuerte." },
-        { resaltar: ".monedas", texto: "💵👥🎩 Cada rol tiene su moneda. Las gastan para que las leyes pasen. Cada día se recargan un poco." },
+        { resaltar: ".top .feliz", texto: "😊 Esta barra es la felicidad de la ciudad. Si baja a 30, ¡pierden! Su trabajo es subirla." },
+        { resaltar: ".btn-ciudad", texto: "🏙️ Con este botón ven la ciudad, las monedas de cada rol y lo que ha pasado." },
+        { resaltar: ".problema-card", texto: "🗑️ Este es el problema de hoy. Es Leve: los leves salen seguido; los graves salen poco pero pegan fuerte." },
+        { resaltar: ".turno .ley .costos", texto: "🪙 Cada ley dice cuánto tiene que gastar cada rol para que pase: 💵 Dinero, 👥 Diputados, 🎩 Senadores." },
       ];
       if (e.ui.tut < pasos.length) return { id: "info" + e.ui.tut, ...pasos[e.ui.tut], permitir: ninguno, siguiente: true };
-      return { id: "proponer", resaltar: ".turno .ley",
-        permitir: b => boton("Proponer esta")(b) && b.closest(".ley") === document.querySelector(".turno .ley"),
-        texto: "💡 Hoy propone el Presidente. Toca «Proponer esta» en la primera ley: Ley de Recolección Diaria." };
+      return { id: "elegir", resaltar: ".turno .ley",
+        permitir: b => boton("Elegir esta")(b) && b.closest(".ley") === document.querySelector(".turno .ley"),
+        texto: "📜 Las leyes se eligen entre todos. Toquen «Elegir esta» en la primera: Ley de Recolección Diaria." };
     }
+
+    if (e.fase === "presentar") return { id: "presentar", resaltar: '.btn.presenta[data-rol="dip"]', permitir: b => b.dataset.rol === "dip",
+      texto: "🙋 Ahora decidan quién la presenta. Paga un poquito y su cámara vota primero. Hoy toquen «Diputados»." };
 
     if (e.fase === "camara1") {
       const min = Motor.minimo(e, t), meta = Math.ceil(min * 1.5);
@@ -57,13 +66,13 @@ const Tutorial = (() => {
     }
 
     if (e.fase === "camara2") return { id: "aprobar2", resaltar: ".botones .btn", permitir: boton("Aprobar"),
-      texto: `🗳️ Ahora vota la 2ª cámara: ${ROL[t].n}. Podrían hacerle cambios o rechazarla, pero hoy toca «✅ Aprobar» con lo mínimo.` };
+      texto: `🗳️ Ahora vota la otra cámara: ${ROL[t].n}. Podría hacerle cambios o rechazarla, pero hoy toca «✅ Aprobar».` };
 
     if (e.fase === "firma") return { id: "firma", resaltar: ".btn.azul", permitir: boton("Firmar"),
       texto: "✍️ El Presidente decide: si firma, la ley se publica. Si pone veto, la regresa. Toca «Firmar y publicar»." };
 
     if (e.fase === "resultado") return { id: "resultado", resaltar: ".ciudad", permitir: boton("Ver el final"),
-      texto: "🎉 ¡Su primera ley! Mira cuánto subió Ambiente 🌳. Salió mejor porque Diputados puso más votos. Toca «Ver el final»." };
+      texto: "🎉 ¡Su primera ley! Mira cuánto subió Ambiente 🌳. Salió mejor porque Diputados puso más votos. Toquen «Ver el final»." };
 
     return null;
   }
@@ -119,19 +128,20 @@ const Tutorial = (() => {
       h("div", { class: "card final" },
         h("div", { class: "grande" }, "🎓"), h("h1", {}, "¡Terminaste el tutorial!"),
         h("p", {}, `Felicidad: ${est.final.felicidad} / 100`)),
-      h("div", { class: "card" }, h("h2", { style: "margin-bottom:6px" }, "Ya sabes:"),
+      h("div", { class: "card" }, h("h2", { style: "margin-bottom:6px" }, "Ya saben:"),
         h("ul", { class: "trabajo", style: "padding-left:22px" },
-          h("li", {}, "Proponer una ley (cada día propone otro rol)."),
+          h("li", {}, "Leer el diario del día."),
+          h("li", {}, "Elegir una ley entre todos y decidir quién la presenta."),
           h("li", {}, "Votar en las 2 cámaras. Más votos = mejor ley."),
           h("li", {}, "Firmar y publicar la ley."))),
       h("div", { class: "card" }, h("h2", { style: "margin-bottom:6px" }, "En el juego también pasa:"),
         h("ul", { class: "trabajo", style: "padding-left:22px" },
+          h("li", {}, "⚡ Eventos: pasa algo y un rol decide Sí o No. A veces trae consecuencias días después."),
+          h("li", {}, "😡 Si descuidan un sector, se pone molesto, luego protesta y baja más cada día."),
+          h("li", {}, "📣 Peticiones: misiones extra con premio. Si no las cumplen, no pasa nada."),
+          h("li", {}, "🌪️ Desastres naturales con nivel de destrucción: pegan a varios sectores."),
           h("li", {}, "✋ El Presidente puede poner veto. Las cámaras le ganan si votan con muchos más."),
           h("li", {}, "✏️ La 2ª cámara puede hacerle cambios a la ley: regresa a la 1ª cámara."),
-          h("li", {}, "🏛️ Algunas leyes solo las aprueba el Senado (tratos con otros países, emergencias)."),
-          h("li", {}, "💰 Las leyes de impuestos siempre empiezan en Diputados."),
-          h("li", {}, "⚠️ Problemas leves, medios y graves. Los graves salen poco pero pegan fuerte."),
-          h("li", {}, "🌪️ A veces llega un desastre natural (sismo, huracán…). Tiene nivel de destrucción y pega a varios sectores."),
           h("li", {}, "🪙 Si se gastan todo hoy, mañana no les va a alcanzar."))),
       h("div", { class: "botones" },
         h("button", { class: "btn", onclick: salir }, "🏛️ Jugar una partida de verdad"),

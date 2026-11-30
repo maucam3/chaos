@@ -1,31 +1,50 @@
 // Reglas de CHAOS. Corre dentro del cel, sin servidor ni internet.
 const ROLES = { pres: "Presidente", dip: "Diputados", sen: "Senadores" };
-const ORDEN = ["pres", "dip", "sen"];       // quién propone: día 1 Presidente, día 2 Diputados, día 3 Senadores…
+const ORDEN = ["pres", "dip", "sen"];
 const MAXIMO = { dip: 50, sen: 20, pres: 100 };
 const RECARGA = { dip: 12, sen: 5, pres: 20 };
-const CUOTA_PROPONER = { dip: 2, sen: 1, pres: 5 };
+const CUOTA_PROPONER = { dip: 2, sen: 1, pres: 5 };   // lo que cuesta presentar la ley
 const INICIO_SECTOR = 60;
 const DESGASTE_DIARIO = 1;   // cada sector baja esto cada día
 const CASTIGO_FALLA = 6;     // extra si la ley no pasa
 const CRISIS = 30;           // felicidad <= esto: se pierde
 const EJEMPLAR = 85, FELIZ = 70;
+const PROB_EVENTO = 50;      // % de días (desde el 2) con evento
+const PROB_PETICION = 35;    // % de días sin petición en que llega una
+const DIFICULTAD = {
+  facil:   { nombre: "Fácil", recarga: 1.3, texto: "Se recargan más monedas" },
+  normal:  { nombre: "Normal", recarga: 1.0, texto: "Como está pensado" },
+  dificil: { nombre: "Difícil", recarga: 0.7, texto: "Se recargan menos monedas" },
+};
+// Ánimo de cada sector según su valor. Protesta y colapso bajan extra cada día.
+const ANIMO = [
+  { id: "bien", min: 55, ic: "😊", n: "Bien", extra: 0 },
+  { id: "molesto", min: 40, ic: "😟", n: "Molesto", extra: 0 },
+  { id: "protesta", min: 25, ic: "😡", n: "Protesta", extra: 1 },
+  { id: "colapso", min: -1, ic: "💀", n: "Colapso", extra: 2 },
+];
 
 const Motor = (() => {
   const recortar = x => Math.max(0, Math.min(100, x));
   const general = s => { const v = Object.values(s.sectores); return Math.round(v.reduce((a, b) => a + b, 0) / v.length); };
   const minimo = (s, cam, doble = false) => { const b = s.ley.costo[cam]; return doble ? Math.ceil(b * 1.5) : b; };
-  const log = (s, texto) => { s.bitacora.push({ dia: s.dia, texto }); s.bitacora = s.bitacora.slice(-40); };
+  const log = (s, texto) => { s.bitacora.push({ dia: s.dia, texto }); s.bitacora = s.bitacora.slice(-60); };
+  const azar = lista => lista[Math.floor(Math.random() * lista.length)];
+  const animo = v => ANIMO.find(a => v >= a.min);
+  const nombreSector = k => DATOS.sectores[k].icono + " " + DATOS.sectores[k].nombre;
 
-  // opciones.problema: id de un problema fijo (lo usa el tutorial)
+  // opciones: problema (id fijo, lo usa el tutorial), dificultad, sinEventos
   function nueva(dias, nombres = {}, opciones = {}) {
     const s = {
-      dias, dia: 0, fase: "inicio", fijo: opciones.problema || null,
+      version: 2, dias, dia: 0, fase: "inicio", fijo: opciones.problema || null,
+      dificultad: DIFICULTAD[opciones.dificultad] ? opciones.dificultad : "normal", sinEventos: !!opciones.sinEventos,
       nombres: { pres: nombres.pres || "", dip: nombres.dip || "", sen: nombres.sen || "" },
       monedas: { ...MAXIMO },
       sectores: Object.fromEntries(Object.keys(DATOS.sectores).map(k => [k, INICIO_SECTOR])),
-      recientes: [], proponente: null,
-      problema: null, ley: null, tramite: null, resultado: null, final: null,
-      bitacora: [], historial: [], stats: { aprobadas: 0, fallidas: 0 },
+      recientes: [], eventosUsados: [], pendientes: [], peticion: null, ayer: null,
+      problema: null, evento: null, eventoRes: null, elegida: null, diario: [],
+      ley: null, tramite: null, resultado: null, final: null,
+      bitacora: [], historial: [], stats: { aprobadas: 0, fallidas: 0, peticiones: 0 },
     };
     log(s, "Empieza la partida.");
     empezarDia(s);
@@ -49,27 +68,105 @@ const Motor = (() => {
     const nivel = sortear(desastre ? DATOS.destruccion : DATOS.niveles);
     let opciones = lista.filter(p => String(p.nivel) === nivel && !s.recientes.includes(p.id));
     if (!opciones.length) opciones = lista.filter(p => !s.recientes.includes(p.id));
-    const p = opciones[Math.floor(Math.random() * opciones.length)];
+    const p = azar(opciones);
     s.recientes = [...s.recientes, p.id].slice(-5);
     return p;
   }
 
+  // Aplica cambios a sectores ("todos" = a cada uno) y monedas. Devuelve lo que cambió.
+  function aplicar(s, efecto = {}, monedas = {}) {
+    const cambios = {};
+    for (const [k, v] of Object.entries(efecto)) {
+      const lista = k === "todos" ? Object.keys(s.sectores) : [k];
+      for (const x of lista) { s.sectores[x] = recortar(s.sectores[x] + v); cambios[x] = (cambios[x] || 0) + v; }
+    }
+    for (const [r, v] of Object.entries(monedas)) s.monedas[r] = Math.max(0, Math.min(MAXIMO[r], s.monedas[r] + v));
+    return cambios;
+  }
+
+  function nuevaPeticion(s) {
+    const sectores = Object.keys(s.sectores);
+    const bajo = sectores.slice().sort((a, b) => s.sectores[a] - s.sectores[b])[Math.floor(Math.random() * 3)];
+    const premio = azar(DATOS.premios);
+    const tipo = azar(["subir", "subir", "excelente", "sector"]);
+    if (tipo === "subir") {
+      const meta = Math.min(95, s.sectores[bajo] + 12);
+      return { tipo, sector: bajo, meta, hasta: s.dia + 3, premio,
+        texto: `Los de ${nombreSector(bajo)} piden: «¡Súbannos a ${meta}!»`, plazo: "3 días" };
+    }
+    if (tipo === "excelente") return { tipo, hasta: s.dia + 3, premio,
+      texto: "Un periódico reta al gobierno: «A ver si publican una ley Excelente»", plazo: "3 días" };
+    return { tipo, sector: bajo, hasta: s.dia + 2, premio,
+      texto: `Los de ${nombreSector(bajo)} piden una ley que los ayude`, plazo: "2 días" };
+  }
+
+  function revisarPeticion(s, calidad) {
+    const p = s.peticion;
+    if (!p) return null;
+    const ok = p.tipo === "subir" ? s.sectores[p.sector] >= p.meta
+      : p.tipo === "excelente" ? calidad === "Excelente"
+      : !!(calidad && s.ley && s.ley.efecto[p.sector] > 0);
+    if (!ok) return null;
+    aplicar(s, p.premio.efecto, p.premio.monedas);
+    s.peticion = null; s.stats.peticiones += 1;
+    log(s, `📣 ¡Petición cumplida! Premio: ${p.premio.texto}.`);
+    return p.premio.texto;
+  }
+
   function empezarDia(s) {
     s.dia += 1;
+    const d = [];
+    // 1. Cómo les fue ayer
+    if (s.dia === 1) d.push("Primer día de su gobierno. Toda la ciudad está viendo qué van a hacer.");
+    else if (s.ayer && s.ayer.ok) d.push(`Ayer se publicó «${s.ayer.ley}» (${s.ayer.calidad}). ${azar(DATOS.diario.bien)}`);
+    else if (s.ayer) d.push(`Ayer no pasó ninguna ley. ${azar(DATOS.diario.mal)}`);
+    // 2. Consecuencias de decisiones de otros días
+    for (const p of s.pendientes.filter(p => p.dia === s.dia)) {
+      const c = aplicar(s, p.efecto, p.monedas);
+      d.push("⏰ " + p.texto + texCambios(c));
+      log(s, "⏰ " + p.texto);
+    }
+    s.pendientes = s.pendientes.filter(p => p.dia > s.dia);
+    // 3. Desgaste y ánimo: los sectores en protesta o colapso bajan extra
+    for (const k in s.sectores) {
+      const a = animo(s.sectores[k]);
+      s.sectores[k] = recortar(s.sectores[k] - DESGASTE_DIARIO - a.extra);
+      if (a.extra) d.push(`${a.ic} ${nombreSector(k)} está en ${a.n.toLowerCase()}: baja ${a.extra} extra cada día hasta que lo atiendan.`);
+    }
+    // 4. Problema del día
     const p = elegirProblema(s);
-    // Un problema normal pega a un sector; un desastre pega a varios (danos).
     const danos = p.danos || { [p.sector]: DATOS.niveles[p.nivel].golpe };
     const golpe = Object.values(danos).reduce((a, b) => a + b, 0);
     s.problema = { ...p, danos, golpe };
-    for (const k in s.sectores) s.sectores[k] = recortar(s.sectores[k] - DESGASTE_DIARIO);
     for (const k in danos) s.sectores[k] = recortar(s.sectores[k] - danos[k]);
-    s.proponente = ORDEN[(s.dia - 1) % 3];
-    s.ley = null; s.tramite = null; s.resultado = null;
-    s.fase = "proponer";
+    // 5. Petición de los ciudadanos (misión extra, sin castigo)
+    if (s.peticion && s.dia > s.peticion.hasta) { d.push("📣 Se venció la petición. No pasa nada, pero se perdieron el premio."); s.peticion = null; }
+    if (!s.peticion && !s.sinEventos && s.dia >= 2 && Math.random() * 100 < PROB_PETICION) {
+      s.peticion = nuevaPeticion(s);
+      d.push(`📣 Nueva petición: ${s.peticion.texto}. Tienen ${s.peticion.plazo}. Premio: ${s.peticion.premio.texto}.`);
+      log(s, "📣 Petición: " + s.peticion.texto);
+    }
+    // 6. Chisme del día
+    if (s.dia > 1) d.push("🗞️ " + azar(general(s) >= 55 ? DATOS.diario.chismes : DATOS.diario.chismesMal));
+    // 7. Evento con decisión
+    s.evento = null; s.eventoRes = null;
+    if (!s.sinEventos && s.dia >= 2 && Math.random() * 100 < PROB_EVENTO) {
+      let libres = DATOS.eventos.filter(e => !s.eventosUsados.includes(e.id));
+      if (!libres.length) { s.eventosUsados = []; libres = DATOS.eventos; }
+      s.evento = azar(libres); s.eventosUsados.push(s.evento.id);
+    }
+    s.diario = d;
+    s.ley = null; s.tramite = null; s.resultado = null; s.elegida = null;
+    s.fase = "diario";
     const nivelTxt = p.desastre ? DATOS.destruccion[p.nivel].nombre : DATOS.niveles[p.nivel].nombre;
     log(s, `Día ${s.dia}: ${p.desastre ? "🌪️ " : ""}${p.titulo} (${nivelTxt}). ` +
       Object.entries(danos).map(([k, v]) => `${DATOS.sectores[k].nombre} −${v}`).join(", ") + ".");
     revisarCrisis(s);
+  }
+
+  function texCambios(c) {
+    const t = Object.entries(c).filter(([, v]) => v).map(([k, v]) => `${DATOS.sectores[k].icono} ${v > 0 ? "+" : ""}${v}`).join(" ");
+    return t ? ` (${t})` : "";
   }
 
   function revisarCrisis(s) {
@@ -90,6 +187,7 @@ const Motor = (() => {
     s.sectores[p.sector] = recortar(s.sectores[p.sector] - CASTIGO_FALLA);
     s.stats.fallidas += 1;
     s.resultado = { ok: false, motivo, ley: s.ley && s.ley.nombre, cambios: { [p.sector]: -CASTIGO_FALLA } };
+    s.ayer = { ok: false };
     s.historial.push({ dia: s.dia, problema: p.titulo, nivel: p.nivel, desastre: !!p.desastre, ley: s.ley && s.ley.nombre, ok: false });
     s.fase = "resultado";
     log(s, `La ley no pasó: ${motivo}`);
@@ -114,6 +212,8 @@ const Motor = (() => {
     }
     s.stats.aprobadas += 1;
     s.resultado = { ok: true, ley: s.ley.nombre, calidad, razon: Math.round(razon * 100) / 100, cambios };
+    s.resultado.premio = revisarPeticion(s, calidad);
+    s.ayer = { ok: true, ley: s.ley.nombre, calidad };
     s.historial.push({ dia: s.dia, problema: s.problema.titulo, nivel: s.problema.nivel, desastre: !!s.problema.desastre, ley: s.ley.nombre, ok: true, calidad });
     s.fase = "resultado";
     log(s, `${s.ley.nombre} ${s.ley.tipo === "senado" ? "aprobada por el Senado" : "publicada"}. Calidad: ${calidad}.`);
@@ -122,7 +222,7 @@ const Motor = (() => {
 
   function recargar(s) {
     const g = general(s);
-    const factor = g >= FELIZ ? 1.25 : g < 40 ? 0.7 : 1.0;
+    const factor = (g >= FELIZ ? 1.25 : g < 40 ? 0.7 : 1.0) * DIFICULTAD[s.dificultad].recarga;
     for (const c in s.monedas) s.monedas[c] = Math.min(MAXIMO[c], s.monedas[c] + Math.round(RECARGA[c] * factor));
   }
 
@@ -131,9 +231,17 @@ const Motor = (() => {
     return { camara1: t.primera, senado: "sen", camara2: t.segunda, cambios: t.primera }[s.fase];
   };
 
+  // En qué cámara empieza la ley según quién la presenta (Art. 71 y 72).
+  function camaraInicial(ley, quien, camara) {
+    if (ley.tipo === "senado") return "sen";
+    if (ley.tipo === "diputados") return "dip";       // impuestos: siempre Diputados
+    if (quien === "pres") return camara === "sen" ? "sen" : "dip";
+    return quien;
+  }
+
   // ¿A quién le toca? (para la pantalla de "pásale el cel"). null = todos juntos.
   function turno(s) {
-    if (s.fase === "proponer") return s.proponente;
+    if (s.fase === "evento") return s.evento.quien;
     if (["camara1", "camara2", "cambios", "senado"].includes(s.fase)) return camaraDeFase(s);
     if (s.fase === "firma") return "pres";
     if (s.fase === "veto") return ["dip", "sen"].find(c => s.tramite.veto[c] == null);
@@ -144,32 +252,44 @@ const Motor = (() => {
   function accion(s, rol, a) {
     const tipo = a.tipo, fase = s.fase;
 
-    if (fase === "proponer") {
-      if (rol !== s.proponente) return "Hoy no te toca proponer.";
-      if (tipo === "ceder") {
-        if (!ORDEN.includes(a.a) || a.a === rol) return "No se puede.";
-        log(s, `${ROLES[rol]} le pasa la propuesta a ${ROLES[a.a]}.`);
-        s.proponente = a.a;
-        return null;
-      }
+    if (fase === "diario" && tipo === "continuar") { s.fase = s.evento ? "evento" : "elegir"; return null; }
+
+    if (fase === "evento" && tipo === "decidir") {
+      if (rol !== s.evento.quien) return "Este evento no te toca.";
+      const op = a.si ? s.evento.si : s.evento.no;
+      const cambios = aplicar(s, op.efecto, op.monedas);
+      if (op.despues) s.pendientes.push({ dia: s.dia + op.despues.dias, texto: op.despues.texto, efecto: op.despues.efecto || {}, monedas: op.despues.monedas || {} });
+      s.eventoRes = { si: !!a.si, texto: op.texto, cambios, monedas: op.monedas || {}, despues: !!op.despues };
+      log(s, `${s.evento.icono} ${s.evento.titulo}: ${a.si ? "Sí" : "No"}. ${op.texto}`);
+      s.fase = "evento_res";
+      revisarCrisis(s);
+      return null;
+    }
+    if (fase === "evento_res" && tipo === "continuar") { s.fase = "elegir"; return null; }
+
+    if (fase === "elegir") {
       if (tipo === "dejar") { fracaso(s, "nadie propuso una ley."); return null; }
-      if (tipo === "proponer") {
-        const ley = s.problema.leyes[a.ley];
-        if (!ley) return "Ley inválida.";
-        if (!ley.propone.includes(rol)) return `${ROLES[rol]} no puede proponer esta ley.`;
-        const cuota = CUOTA_PROPONER[rol];
-        if (s.monedas[rol] < cuota) return "No te alcanza para proponerla.";
-        s.monedas[rol] -= cuota;
+      if (tipo === "elegir") {
+        if (!s.problema.leyes[a.ley]) return "Ley inválida.";
+        s.elegida = a.ley; s.fase = "presentar"; return null;
+      }
+    }
+
+    if (fase === "presentar") {
+      if (tipo === "volver") { s.fase = "elegir"; return null; }
+      if (tipo === "presentar") {
+        const quien = a.quien, ley = s.problema.leyes[s.elegida];
+        if (!ORDEN.includes(quien)) return "¿Quién la presenta?";
+        const cuota = CUOTA_PROPONER[quien];
+        if (s.monedas[quien] < cuota) return `A ${ROLES[quien]} no le alcanza para presentarla.`;
+        s.monedas[quien] -= cuota;
         s.ley = ley;
-        s.tramite = { propuso: rol, gastado: { dip: 0, sen: 0, pres: 0 }, minimos: { dip: 0, sen: 0, pres: 0 }, modificada: false };
-        if (ley.tipo === "senado") { s.tramite.primera = "sen"; s.fase = "senado"; }
-        else {
-          const primera = ley.tipo === "diputados" || rol === "dip" || rol === "pres" ? "dip" : "sen";
-          s.tramite.primera = primera;
-          s.tramite.segunda = primera === "dip" ? "sen" : "dip";
-          s.fase = "camara1";
-        }
-        log(s, `${ROLES[rol]} propone: ${ley.nombre}.`);
+        s.tramite = { propuso: quien, gastado: { dip: 0, sen: 0, pres: 0 }, minimos: { dip: 0, sen: 0, pres: 0 }, modificada: false };
+        const primera = camaraInicial(ley, quien, a.camara);
+        s.tramite.primera = primera;
+        if (ley.tipo === "senado") s.fase = "senado";
+        else { s.tramite.segunda = primera === "dip" ? "sen" : "dip"; s.fase = "camara1"; }
+        log(s, `${ROLES[quien]} presenta: ${ley.nombre}. Empieza en ${primera === "dip" ? "Diputados" : "el Senado"}.`);
         return null;
       }
     }
@@ -240,5 +360,5 @@ const Motor = (() => {
     return "Ahora no se puede hacer eso.";
   }
 
-  return { nueva, accion, turno, general, minimo };
+  return { nueva, accion, turno, general, minimo, animo, camaraInicial };
 })();
