@@ -269,3 +269,12 @@ body.con-globo #app { padding-bottom: 230px; }
 .afectados.sube b { color: #1f7a45; } .afectados.baja b { color: #c0392b; }
 .cuenta .efecto.mas { background: #e6f6ea; color: #1f7a45; }
 .cuenta .efecto.menos { background: #fde8e6; color: #c0392b; }
+
+/* ---- lado malo, parche, rechazo y cambios (v15) ---- */
+.contra { font-size: 13px; font-weight: 700; margin: 4px 0; }
+.contra-niv { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
+.contra .cn { background: #fde8e6; color: #b03a2e; border-radius: 999px; padding: 0 8px; border: 2px solid var(--linea); }
+.contra .cn.cero { background: #e6f6ea; color: #1f7a45; }
+.parche { margin-top: 8px; background: #fff3b0; color: #1d2a33; border: 2px solid var(--linea); border-radius: 12px; padding: 6px 10px; font-weight: 700; font-size: 14px; }
+.aviso-rechazo { background: #fde8e6; color: #1d2a33; font-weight: 700; border-color: #e2483d; }
+.explica-cambios { background: #fff3b0; color: #1d2a33; border: 2px solid var(--linea); border-radius: 12px; padding: 8px 10px; margin: 8px 0; font-size: 14px; display: grid; gap: 3px; }

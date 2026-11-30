@@ -40,7 +40,7 @@ const h = (tag, props = {}, ...hijos) => {
 };
 
 function cargar() {
-  try { const e = JSON.parse(localStorage.getItem(CLAVE)); return e && e.version === 3 ? e : null; } catch { return null; }
+  try { const e = JSON.parse(localStorage.getItem(CLAVE)); return e && e.version === 4 ? e : null; } catch { return null; }
 }
 function guardar() { try { est ? localStorage.setItem(CLAVE, JSON.stringify(est)) : localStorage.removeItem(CLAVE); } catch {} }
 
@@ -243,18 +243,29 @@ function problema(p) {
 }
 
 const textoEfecto = (ef, mult = 1) => Object.entries(ef).map(([k, v]) => `${SECT[k].icono} ${v > 0 ? "+" + Math.round(v * mult) : v}`).join("  ");
+// Lado malo de la ley: a quién perjudica y cuánto según el apoyo.
+function contraLey(l) {
+  const c = l.contra, s = SECT[c.sector];
+  return h("div", { class: "contra" },
+    h("div", {}, `📉 Perjudica a ${s.icono} ${s.nombre}: ${c.por.toLowerCase()}.`),
+    h("div", { class: "contra-niv" }, [1, 2, 3].map(n => {
+      const d = Motor.danoContra(l, n);
+      return h("span", { class: "cn" + (d ? "" : " cero") }, `${["", "✅", "👍", "💪"][n]} ${d ? s.icono + " −" + d : "nada"}`);
+    })));
+}
 const textoSecundario = l => { const x = Motor.secundario(l);
   return `🎲 ${x.prob} %: ${x.texto} (${textoEfecto(x.efecto)})`; };
 
 // Los 3 botones de apoyo: cuánto cuesta, cómo saldría la ley y cuánto te queda.
-function botonesApoyo(e, rol, tipo) {
+function botonesApoyo(e, rol, tipo, extra = {}) {
   const min = Motor.minimo(e, rol), tengo = e.monedas[rol];
   const ic = ["", "✅", "👍", "💪"];
   return h("div", { class: "apoyos" }, [1, 2, 3].map(n => {
     const costo = Motor.costoApoyo(min, n), ap = APOYO[n], alcanza = costo <= tengo;
-    return h("button", { class: "btn apoyo a" + n, "data-nivel": n, disabled: !alcanza, onclick: () => accion(rol, tipo, { nivel: n }) },
+    return h("button", { class: "btn apoyo a" + n, "data-nivel": n, disabled: !alcanza, onclick: () => accion(rol, tipo, { nivel: n, ...extra }) },
       h("span", { class: "a-fila" }, h("span", { class: "a-tit" }, `${ic[n]} ${ap.n}`), h("span", { class: "a-costo" }, `${ROL[rol].mic} ${costo}`)),
-      h("span", { class: "a-det" }, alcanza ? `${ap.calidad}: ${textoEfecto(e.ley.efecto, ap.mult)}` : "No te alcanza"),
+      h("span", { class: "a-det" }, alcanza ? `${ap.calidad}: ${textoEfecto(e.ley.efecto, ap.mult)}${Motor.danoContra(e.ley, n) ? `  ${SECT[e.ley.contra.sector].icono} −${Motor.danoContra(e.ley, n)}` : ""}` : "No te alcanza"),
+      alcanza && PARCHE[n] ? h("span", { class: "a-det" }, `🩹 ${PARCHE[n]} % de que el problema regrese`) : null,
       alcanza ? h("span", { class: "a-det" }, `Te quedan ${tengo - costo} para mañana`) : null);
   }));
 }
@@ -270,9 +281,10 @@ function apoyoHastaAhora(e) {
 function leyActual(e) {
   const l = e.ley;
   return h("div", { class: "ley" + (l.tipo === "senado" ? " exclusiva" : "") },
-    h("h3", {}, "📜 " + l.nombre), efectos(l.efecto),
-    h("div", { class: "secundario" }, textoSecundario(l)),
-    e.tramite && e.tramite.modificada ? h("div", { class: "chico" }, "✏️ Tiene cambios: funciona 25 % mejor.") : null);
+    h("h3", {}, "📜 " + l.nombre), efectos(l.efecto), contraLey(l),
+    e.tramite && e.tramite.modificada
+      ? h("div", { class: "secundario" }, "✏️ Tiene cambios: ya no tiene efecto secundario.")
+      : h("div", { class: "secundario" }, textoSecundario(l)));
 }
 
 function cabeza(rol, titulo) {
@@ -316,6 +328,7 @@ function sectoresAfectados(r) {
   const filas = [];
   const agregar = (cambios, por) => Object.entries(cambios || {}).forEach(([k, v]) => { if (v) filas.push({ k, v, por }); });
   agregar(r.base, "por la ley");
+  agregar(r.contra, `lado malo de la ley: ${(r.contraPor || "").toLowerCase()}`);
   agregar(r.falla, "porque la ley no pasó");
   agregar(r.secundario && r.secundario.cambios, "efecto secundario");
   agregar(r.premioCambios, "premio de la petición");
@@ -355,7 +368,9 @@ function pantallaEventoRes(e) {
     h("p", {}, r.texto),
     efectos(r.cambios, r.monedas),
     Object.values(r.monedas || {}).some(v => v) ? null : h("div", { class: "chico" }, "🪙 No cambió ninguna moneda."),
+    r.largo ? h("div", { class: "chico", style: "margin-top:6px" }, `📆 Durante ${r.largo.dias} días: ${r.largo.texto.toLowerCase()} (${textoEfecto(r.largo.efecto)} cada día).`) : null,
     r.despues ? h("div", { class: "chico", style: "margin-top:6px" }, "⏳ Esto todavía no termina…") : null,
+    r.sigue ? h("div", { class: "chico", style: "margin-top:6px" }, "📌 Esta historia sigue en unos días.") : null,
     h("button", { class: "btn", style: "margin-top:12px", onclick: () => accion(null, "continuar") }, "Continuar ➜"));
 }
 
@@ -369,18 +384,21 @@ function pantallaElegir(e) {
       h("div", { class: "chips" }, e.abiertos.slice().reverse().map(x =>
         h("button", { class: "chip" + (x === p ? " si" : ""), onclick: () => ir(() => { est.ui.verProb = x.id; }) },
           `${x.icono} ${x.titulo}${x.desde === e.dia ? " · nuevo" : ""}`)))) : null,
+    e.aviso ? h("div", { class: "card aviso-rechazo" }, e.aviso) : null,
     problema(p),
     h("div", { class: "card turno" },
       e.extraHoy ? h("div", { class: "etiqueta", style: "background:var(--f2);color:#1d2a33;margin-bottom:6px" }, "🏛️ Periodo extraordinario: 2ª ley del día") : null,
       todos("📜 Elijan una ley"),
       p.leyes.map((l, i) => h("div", { class: "ley" + (l.tipo === "senado" ? " exclusiva" : "") },
-        h("h3", {}, l.nombre), etiquetaTipo(l), h("p", {}, l.texto), efectos(l.efecto),
+        h("h3", {}, l.nombre), etiquetaTipo(l), h("p", {}, l.texto), efectos(l.efecto), contraLey(l),
         h("div", { class: "costos" }, "Mínimo para que pase: " + Object.entries(l.costo).filter(([, v]) => v > 0).map(([k, v]) => `${ROL[k].mic} ${v}`).join("  ")),
         h("div", { class: "secundario" }, textoSecundario(l)),
-        h("button", { class: "btn mini", onclick: () => accion(null, "elegir", { problema: p.id, ley: i }) }, "👉 Elegir esta"))),
+        (e.rechazadas || []).includes(p.id + ":" + i)
+          ? h("button", { class: "btn mini", disabled: true }, "❌ La rechazaron hoy")
+          : h("button", { class: "btn mini", onclick: () => accion(null, "elegir", { problema: p.id, ley: i }) }, "👉 Elegir esta"))),
       h("button", { class: "btn blanco", style: "margin-top:12px", onclick: () => {
-        if (e.extraHoy || confirm("¿No hacer ninguna ley hoy? Los problemas van a empeorar.")) accion(null, "dejar");
-      } }, e.extraHoy ? "Terminar el día sin otra ley" : "No hacer ley hoy"))];
+        if (e.extraHoy || (e.rechazadas || []).length || confirm("¿No hacer ninguna ley hoy? Los problemas van a empeorar.")) accion(null, "dejar");
+      } }, e.extraHoy || (e.rechazadas || []).length ? "Terminar el día sin otra ley" : "No hacer ley hoy"))];
 }
 
 function pantallaPresentar(e) {
@@ -396,7 +414,7 @@ function pantallaPresentar(e) {
   const libre = l.tipo === "normal";
   return h("div", { class: "card turno" },
     todos("🙋 ¿Quién la presenta?"),
-    h("div", { class: "ley" }, h("h3", {}, "📜 " + l.nombre), efectos(l.efecto)),
+    h("div", { class: "ley" }, h("h3", {}, "📜 " + l.nombre), efectos(l.efecto), contraLey(l)),
     h("p", { class: "chico" }, "Quien la presenta paga un poquito, y su cámara vota primero."),
     l.tipo === "diputados" ? h("p", { class: "chico" }, "💰 Es de impuestos: empieza en Diputados sí o sí (Art. 72).") : null,
     l.tipo === "senado" ? h("p", { class: "chico" }, "🏛️ Solo la vota el Senado (Art. 76).") : null,
@@ -415,19 +433,32 @@ function panelVotacion(e, cam) {
   const cuerpo = [...cabeza(cam, titulo), leyActual(e), monedas(e, cam)];
   if (f === "cambios") {
     const req = Math.ceil(min / 2);
-    cuerpo.push(h("p", { class: "chico" }, "Le hicieron cambios: ahora funciona 25 % mejor. ¿Los aceptan? Cuesta la mitad del mínimo."),
+    cuerpo.push(h("p", { class: "chico" }, `${ROL[e.tramite.segunda].n} le quitó el efecto secundario a la ley. Para aceptar los cambios hay que votar otra vez: cuesta la mitad del mínimo.`),
       h("div", { class: "botones" },
         h("button", { class: "btn", disabled: req > tengo, onclick: () => accion(cam, "votar") }, `✅ Aceptar los cambios (${ROL[cam].mic} ${req})`),
-        h("button", { class: "btn rojo", onclick: () => accion(cam, "rechazar") }, "❌ Rechazar")));
+        h("button", { class: "btn rojo", onclick: () => accion(cam, "rechazar") }, "❌ Rechazar la ley")));
     return h("div", { class: "card turno mio" }, cuerpo);
   }
-  cuerpo.push(h("div", { class: "chico" }, "¿Con cuánto apoyo la aprueban? Más apoyo = mejor ley, pero queda menos para mañana."),
+  const conCambios = f === "camara2" && borrador.cambios;
+  if (conCambios) {
+    const otra = ROL[e.tramite.primera], req = Math.ceil(Motor.minimo(e, e.tramite.primera) / 2);
+    cuerpo.push(h("div", { class: "explica-cambios" },
+      h("b", {}, "✏️ Aprobar con cambios"),
+      h("div", {}, `Le quitan el efecto secundario (${textoSecundario(e.ley).replace("🎲 ", "")}).`),
+      h("div", {}, `Después regresa a ${otra.n}, que tiene que votar otra vez y pagar ${otra.mic} ${req}.`)),
+      h("div", { class: "chico" }, "¿Con cuánto apoyo la aprueban con cambios?"),
+      apoyoHastaAhora(e), botonesApoyo(e, cam, "votar", { cambios: true }),
+      h("button", { class: "btn blanco", style: "margin-top:8px", onclick: () => ir(() => { borrador.cambios = false; }) }, "← Mejor sin cambios"));
+    return h("div", { class: "card turno mio" }, cuerpo);
+  }
+  cuerpo.push(h("div", { class: "chico" }, "¿Con cuánto apoyo la aprueban? Más apoyo = la ley ayuda más y perjudica menos, pero queda menos para mañana."),
     apoyoHastaAhora(e), botonesApoyo(e, cam, "votar"));
   if (tengo < min) cuerpo.push(h("p", {}, `Necesitas ${min} y solo tienes ${tengo}. No te alcanza.`));
   cuerpo.push(h("div", { class: "botones", style: "margin-top:8px" },
-    f === "camara2" ? h("button", { class: "btn naranja", disabled: tengo < min, onclick: () => accion(cam, "cambiar") },
-      `✏️ Hacerle cambios (${ROL[cam].mic} ${min}, regresa a la otra cámara)`) : null,
-    h("button", { class: "btn rojo", onclick: () => accion(cam, "rechazar") }, "❌ Rechazar")));
+    f === "camara2" && !(e.tramite && e.tramite.modificada) ? h("button", { class: "btn naranja", disabled: tengo < min, onclick: () => ir(() => { borrador.cambios = true; }) },
+      "✏️ Hacerle cambios: quitarle el efecto secundario") : null,
+    h("button", { class: "btn rojo", onclick: () => accion(cam, "rechazar") }, "❌ Rechazar la ley"),
+    h("div", { class: "chico centro" }, "Si la rechazan, lo gastado se pierde, pero pueden escoger otra ley hoy.")));
   return h("div", { class: "card turno mio" }, cuerpo);
 }
 
@@ -458,7 +489,9 @@ function pantallaResultado(e) {
       h("h2", {}, r.ley || "Sin ley"),
       r.ok ? h("p", {}, "Calidad: ", h("b", {}, r.calidad)) : h("p", {}, r.motivo),
       r.secundario ? h("div", { class: "secundario si" }, `🎲 Efecto secundario: ${r.secundario.texto}`) : null,
-      r.ok && r.sinSecundario ? h("div", { class: "chico", style: "margin-top:4px" }, "🎲 Esta vez no hubo efecto secundario.") : null,
+      r.ok && r.conCambios ? h("div", { class: "chico", style: "margin-top:4px" }, "✏️ Con los cambios ya no tuvo efecto secundario.")
+        : r.ok && r.sinSecundario ? h("div", { class: "chico", style: "margin-top:4px" }, "🎲 Esta vez no hubo efecto secundario.") : null,
+      r.ok && r.parche ? h("div", { class: "parche" }, `🩹 Salió ${r.calidad}: es un parche. Hay ${r.parche} % de que el problema regrese en unos días.`) : null,
       r.premio ? h("div", { class: "premio" }, `📣 ¡Cumplieron la petición! Premio: ${r.premio}`) : null,
       sectoresAfectados(r)),
     ciudad(e, r.cambios),

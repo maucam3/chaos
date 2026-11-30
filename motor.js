@@ -2,7 +2,7 @@
 const ROLES = { pres: "Presidente", dip: "Diputados", sen: "Senadores" };
 const ORDEN = ["pres", "dip", "sen"];
 const MAXIMO = { dip: 50, sen: 20, pres: 100 };
-const RECARGA = { dip: 12, sen: 5, pres: 20 };
+const RECARGA = { dip: 13, sen: 6, pres: 22 };
 const CUOTA_PROPONER = { dip: 2, sen: 1, pres: 5 };   // lo que cuesta presentar la ley
 const INICIO_SECTOR = 60;
 const DESGASTE_DIARIO = 1;   // cada sector baja esto cada día
@@ -16,12 +16,16 @@ const PROB_EXTRA = 20;       // % de días (desde el 2) en que llega un segundo 
 const GOTEO = { 1: 1, 2: 1, 3: 2 };
 // Periodo extraordinario (Art. 67 y 78): una 2ª ley el mismo día. Cada rol paga esta cuota extra.
 const CUOTA_EXTRA = { dip: 3, sen: 1, pres: 6 };
+// Parche: % de que el problema regrese días después, según cómo salió la ley (Básica, Buena, Excelente).
+const PARCHE = { 1: 30, 2: 10, 3: 0 };
+// Lado malo de la ley: qué parte del daño pega según cómo salió (Básica todo, Buena la mitad, Excelente nada).
+const CONTRA = { 1: 1, 2: 0.5, 3: 0 };
 // Apoyo: cada cámara (y el Presidente al firmar) escoge cuánto apoyo pone.
 // costo = mínimo × factor. La ley sale con el promedio del apoyo de todos.
 const APOYO = {
-  1: { n: "Mínimo", factor: 1, mult: 1, calidad: "Básica" },
-  2: { n: "Buen apoyo", factor: 1.5, mult: 1.6, calidad: "Buena" },
-  3: { n: "Mucho apoyo", factor: 2, mult: 2.3, calidad: "Excelente" },
+  1: { id: 1, n: "Mínimo", factor: 1, mult: 1, calidad: "Básica" },
+  2: { id: 2, n: "Buen apoyo", factor: 1.5, mult: 1.6, calidad: "Buena" },
+  3: { id: 3, n: "Mucho apoyo", factor: 2, mult: 2.3, calidad: "Excelente" },
 };
 const DIFICULTAD = {
   facil:   { nombre: "Fácil", recarga: 1.3, texto: "Se recargan más monedas" },
@@ -46,6 +50,14 @@ const Motor = (() => {
   const animo = v => ANIMO.find(a => v >= a.min);
   const nombreSector = k => DATOS.sectores[k].icono + " " + DATOS.sectores[k].nombre;
   const goteo = p => GOTEO[p.nivel];
+  // Cuánto baja el lado malo de una ley según la calidad (1 a 3).
+  const danoContra = (ley, nivel) => Math.round(ley.contra.n * CONTRA[nivel]);
+  // Sortea uno de los resultados de una respuesta de evento (cada uno con su p %).
+  function sortearRes(lista) {
+    let r = Math.random() * lista.reduce((a, x) => a + x.p, 0);
+    for (const x of lista) { if (r < x.p) return x; r -= x.p; }
+    return lista[0];
+  }
 
   // Efecto secundario posible de una ley: sale de la lista del sector que más ayuda,
   // siempre el mismo para la misma ley (para que el aviso no cambie).
@@ -59,12 +71,12 @@ const Motor = (() => {
   // opciones: problema (id fijo, lo usa el tutorial), dificultad, sinEventos
   function nueva(dias, nombres = {}, opciones = {}) {
     const s = {
-      version: 3, dias, dia: 0, fase: "inicio", fijo: opciones.problema || null,
+      version: 4, dias, dia: 0, fase: "inicio", fijo: opciones.problema || null,
       dificultad: DIFICULTAD[opciones.dificultad] ? opciones.dificultad : "normal", sinEventos: !!opciones.sinEventos,
       nombres: { pres: nombres.pres || "", dip: nombres.dip || "", sen: nombres.sen || "" },
       monedas: { ...MAXIMO },
       sectores: Object.fromEntries(Object.keys(DATOS.sectores).map(k => [k, INICIO_SECTOR])),
-      recientes: [], eventosUsados: [], pendientes: [], peticion: null, ayer: null,
+      recientes: [], eventosUsados: [], regresos: [], largos: [], cadena: [], rechazadas: [], pendientes: [], peticion: null, ayer: null,
       abiertos: [], nuevo: null, problema: null, evento: null, eventoRes: null, elegida: null, diario: [],
       ley: null, tramite: null, resultado: null, final: null,
       bitacora: [], historial: [], stats: { aprobadas: 0, fallidas: 0, peticiones: 0 },
@@ -86,7 +98,7 @@ const Motor = (() => {
   // si no, un problema normal (leve sale más, grave sale menos). Evita los recientes y los que siguen abiertos.
   function elegirProblema(s) {
     if (s.fijo) { const p = [...DATOS.problemas, ...DATOS.desastres].find(x => x.id === s.fijo); s.fijo = null; if (p) { s.recientes = [p.id]; return p; } }
-    const fuera = [...s.recientes, ...s.abiertos.map(p => p.id)];
+    const fuera = [...s.recientes, ...s.abiertos.map(p => p.id), ...(s.regresos || []).map(r => r.id)];
     const desastre = Math.random() * 100 < DATOS.prob_desastre;
     const lista = desastre ? DATOS.desastres : DATOS.problemas;
     const nivel = sortear(desastre ? DATOS.destruccion : DATOS.niveles);
@@ -167,6 +179,24 @@ const Motor = (() => {
       log(s, "⏰ " + p.texto);
     }
     s.pendientes = s.pendientes.filter(p => p.dia > s.dia);
+    // 2b. Efectos que duran varios días
+    for (const l of s.largos || []) {
+      const c = aplicar(s, l.efecto);
+      d.push(`📆 ${l.texto}${texCambios(c)}${l.hasta > s.dia ? ` · sigue ${l.hasta - s.dia} día${l.hasta - s.dia > 1 ? "s" : ""} más` : " · último día"}`);
+    }
+    s.largos = (s.largos || []).filter(l => l.hasta > s.dia);
+    // 2c. Parches que no aguantaron: el problema regresa
+    for (const r of (s.regresos || []).filter(r => r.dia <= s.dia)) {
+      const p = [...DATOS.problemas, ...DATOS.desastres].find(x => x.id === r.id);
+      if (!p || s.abiertos.some(x => x.id === p.id)) continue;
+      const danos = p.danos || { [p.sector]: DATOS.niveles[p.nivel].golpe };
+      const golpe = Object.values(danos).reduce((a, b) => a + b, 0);
+      s.abiertos.push({ ...p, danos, golpe, desde: s.dia, regreso: true });
+      for (const k in danos) s.sectores[k] = recortar(s.sectores[k] - danos[k]);
+      d.push(`🩹 El parche no aguantó: regresó «${p.titulo}»${texCambios(Object.fromEntries(Object.entries(danos).map(([k, v]) => [k, -v])))}.`);
+      log(s, `🩹 Regresó: ${p.titulo}.`);
+    }
+    s.regresos = (s.regresos || []).filter(r => r.dia > s.dia);
     // 3. Desgaste y ánimo: los sectores en protesta o colapso bajan extra
     for (const k in s.sectores) {
       const a = animo(s.sectores[k]);
@@ -212,14 +242,19 @@ const Motor = (() => {
     if (s.dia > 1) d.push("🗞️ " + azar(general(s) >= 55 ? DATOS.diario.chismes : DATOS.diario.chismesMal));
     // 8. Evento con decisión
     s.evento = null; s.eventoRes = null;
-    if (!s.sinEventos && s.dia >= 2 && Math.random() * 100 < PROB_EVENTO) {
-      let libres = DATOS.eventos.filter(e => !s.eventosUsados.includes(e.id));
-      if (!libres.length) { s.eventosUsados = []; libres = DATOS.eventos; }
+    const toca = (s.cadena || []).find(c => c.dia <= s.dia);
+    if (toca) {
+      s.cadena = s.cadena.filter(c => c !== toca);
+      s.evento = DATOS.eventos.find(e => e.id === toca.id);
+    } else if (!s.sinEventos && s.dia >= 2 && Math.random() * 100 < PROB_EVENTO) {
+      const sueltos = DATOS.eventos.filter(e => !e.cadena);
+      let libres = sueltos.filter(e => !s.eventosUsados.includes(e.id));
+      if (!libres.length) { s.eventosUsados = []; libres = sueltos; }
       s.evento = azar(libres); s.eventosUsados.push(s.evento.id);
     }
     s.diario = d;
     s.problema = s.nuevo;
-    s.extraHoy = false; s.resultadoPrevio = null; s.antesLey = null;
+    s.extraHoy = false; s.resultadoPrevio = null; s.antesLey = null; s.rechazadas = []; s.aviso = null;
     s.cuentas = []; s.inicioDia = { ...s.monedas };
     s.ley = null; s.tramite = null; s.resultado = null; s.elegida = null;
     s.fase = "diario";
@@ -258,6 +293,17 @@ const Motor = (() => {
     revisarCrisis(s);
   }
 
+  // La ley se cae: lo gastado se pierde, pero pueden escoger otra ley hoy (la misma ya no).
+  function rechazo(s, motivo) {
+    s.rechazadas.push(s.problema.id + ":" + s.elegida);
+    s.stats.fallidas += 1;
+    s.historial.push({ dia: s.dia, problema: s.problema.titulo, nivel: s.problema.nivel, desastre: !!s.problema.desastre, ley: s.ley.nombre, ok: false });
+    log(s, `❌ ${s.ley.nombre}: ${motivo}`);
+    s.aviso = `❌ ${motivo} Lo que gastaron ya no regresa. Pueden escoger otra ley o terminar el día.`;
+    s.ley = null; s.tramite = null; s.elegida = null; s.antesLey = null;
+    s.fase = "elegir";
+  }
+
   // Calidad = promedio del apoyo que puso cada quien (1 a 3), redondeado.
   function calidadDe(t) {
     const n = t.niveles.length ? Math.round(t.niveles.reduce((a, b) => a + b, 0) / t.niveles.length) : 1;
@@ -267,7 +313,7 @@ const Motor = (() => {
   function publicar(s) {
     const t = s.tramite;
     const ap = calidadDe(t);
-    const mult = ap.mult + (t.modificada ? 0.25 : 0);
+    const mult = ap.mult;
     let cambios = {};
     for (const [k, v] of Object.entries(s.ley.efecto)) {
       const d = v > 0 ? Math.round(v * mult) : v;   // lo malo no se multiplica
@@ -276,18 +322,30 @@ const Motor = (() => {
     }
     const base = { ...cambios };
     const gasto = s.antesLey ? resta(s.antesLey, s.monedas) : {};
+    // Lado malo de la ley: pega según la calidad
+    let contra = null;
+    const dc = danoContra(s.ley, ap.id);
+    if (dc) {
+      const k = s.ley.contra.sector;
+      s.sectores[k] = recortar(s.sectores[k] - dc);
+      cambios[k] = (cambios[k] || 0) - dc;
+      contra = { [k]: -dc };
+    }
     // Efecto secundario: puede pasar o no, según su probabilidad
     const sec = secundario(s.ley);
     let secRes = null;
-    if (Math.random() * 100 < sec.prob) {
+    if (!t.sinSecundario && Math.random() * 100 < sec.prob) {
       const c = aplicar(s, sec.efecto);
       cambios = sumar(cambios, c);
       secRes = { texto: sec.texto, cambios: c };
       log(s, `🎲 Efecto secundario: ${sec.texto}${texCambios(c)}`);
     }
     s.abiertos = s.abiertos.filter(p => p.id !== s.problema.id);   // problema resuelto
+    // Parche: si la ley salió floja, el problema puede regresar en 2 a 4 días
+    if (Math.random() * 100 < PARCHE[ap.id]) s.regresos.push({ id: s.problema.id, dia: s.dia + 2 + Math.floor(Math.random() * 3) });
     s.stats.aprobadas += 1;
-    s.resultado = { ok: true, ley: s.ley.nombre, tipo: s.ley.tipo, calidad: ap.calidad, cambios, base, gasto, secundario: secRes, sinSecundario: !secRes };
+    s.resultado = { ok: true, ley: s.ley.nombre, tipo: s.ley.tipo, calidad: ap.calidad, nivel: ap.id, cambios, base, gasto, contra,
+      contraPor: s.ley.contra.por, parche: PARCHE[ap.id], secundario: secRes, sinSecundario: !secRes, conCambios: !!t.sinSecundario };
     const pr = revisarPeticion(s, ap.calidad);
     if (pr) { s.resultado.premio = pr.texto; s.resultado.premioCambios = pr.cambios; s.resultado.premioMonedas = pr.monedas;
       s.resultado.cambios = sumar(s.resultado.cambios, pr.cambios); }
@@ -352,12 +410,14 @@ const Motor = (() => {
 
     if (fase === "evento" && tipo === "decidir") {
       if (rol !== s.evento.quien) return "Este evento no te toca.";
-      const op = a.si ? s.evento.si : s.evento.no;
+      const op = sortearRes(a.si ? s.evento.si : s.evento.no);
       const m = {};
       const cambios = aplicar(s, op.efecto, op.monedas, m);
+      if (op.largo) s.largos.push({ hasta: s.dia + op.largo.dias, texto: op.largo.texto, efecto: op.largo.efecto });
+      if (op.sigue) s.cadena.push({ id: op.sigue.id, dia: s.dia + op.sigue.dias });
       cuenta(s, `${s.evento.icono} Decisión: ${s.evento.titulo} (${a.si ? "Sí" : "No"})`, m);
       if (op.despues) s.pendientes.push({ dia: s.dia + op.despues.dias, texto: op.despues.texto, efecto: op.despues.efecto || {}, monedas: op.despues.monedas || {} });
-      s.eventoRes = { si: !!a.si, texto: op.texto, cambios, monedas: m, despues: !!op.despues };
+      s.eventoRes = { si: !!a.si, texto: op.texto, cambios, monedas: m, despues: !!op.despues, largo: op.largo || null, sigue: !!op.sigue };
       log(s, `${s.evento.icono} ${s.evento.titulo}: ${a.si ? "Sí" : "No"}. ${op.texto}`);
       s.fase = "evento_res";
       revisarCrisis(s);
@@ -367,14 +427,24 @@ const Motor = (() => {
 
     if (fase === "elegir") {
       if (tipo === "dejar" && s.extraHoy) {   // en periodo extraordinario: terminar el día sin otra ley
-        for (const r in CUOTA_EXTRA) s.monedas[r] += CUOTA_EXTRA[r];   // no hubo sesión: se regresa la cuota
-        s.cuentas = (s.cuentas || []).filter(c => !c.extra);
+        if (s.rechazadas.length === s.rechazosAntesExtra) {   // no hubo sesión: se regresa la cuota
+          for (const r in CUOTA_EXTRA) s.monedas[r] += CUOTA_EXTRA[r];
+          s.cuentas = (s.cuentas || []).filter(c => !c.extra);
+        }
+        s.aviso = null;
         s.resultado = s.resultadoPrevio; s.fase = "resultado"; return null;
+      }
+      if (tipo === "dejar" && s.rechazadas.length) {   // ya intentaron hoy: no hay castigo extra
+        s.ley = null; s.antesLey = null; s.aviso = null;
+        s.resultado = { ok: false, motivo: "Hoy no salió ninguna ley. Los problemas siguen ahí.", ley: null, cambios: {} };
+        s.ayer = { ok: false }; s.fase = "resultado"; return null;
       }
       if (tipo === "dejar") { s.problema = s.nuevo; s.ley = null; s.antesLey = null; fracaso(s, "nadie propuso una ley."); return null; }
       if (tipo === "elegir") {
         const p = s.abiertos.find(x => x.id === (a.problema || s.nuevo.id));
         if (!p || !p.leyes[a.ley]) return "Ley inválida.";
+        if (s.rechazadas.includes(p.id + ":" + a.ley)) return "Esa ley ya la rechazaron hoy.";
+        s.aviso = null;
         s.problema = p; s.elegida = a.ley; s.antesLey = { ...s.monedas }; s.fase = "presentar"; return null;
       }
     }
@@ -411,20 +481,17 @@ const Motor = (() => {
         }
         const err = pagarApoyo(s, cam, a.nivel);
         if (err) return err;
+        if (a.cambios && fase === "camara2") {
+          t.modificada = true; t.sinSecundario = true; s.fase = "cambios";
+          log(s, `${ROLES[cam]} la aprueba con cambios (sin efecto secundario); regresa a ${ROLES[t.primera]}.`);
+          return null;
+        }
         log(s, `${ROLES[cam]} la aprueba con ${APOYO[a.nivel].n.toLowerCase()}.`);
         if (fase === "senado") publicar(s);
         else s.fase = fase === "camara1" ? "camara2" : "firma";
         return null;
       }
-      if (tipo === "cambiar" && fase === "camara2") {
-        const req = minimo(s, cam);
-        if (s.monedas[cam] < req) return `Necesitas ${req} para hacerle cambios.`;
-        s.monedas[cam] -= req; t.niveles.push(1); t.modificada = true;
-        s.fase = "cambios";
-        log(s, `${ROLES[cam]} le hace cambios; regresa a ${ROLES[t.primera]}.`);
-        return null;
-      }
-      if (tipo === "rechazar") { fracaso(s, `${ROLES[cam]} la rechazó.`); return null; }
+      if (tipo === "rechazar") { rechazo(s, `${ROLES[cam]} rechazó la ley.`); return null; }
     }
 
     if (fase === "firma" && rol === "pres") {
@@ -446,7 +513,7 @@ const Motor = (() => {
     if (fase === "veto" && (rol === "dip" || rol === "sen")) {
       const v = s.tramite.veto;
       if (v[rol] != null) return "Esta cámara ya decidió.";
-      if (tipo === "aceptar_veto") { fracaso(s, `${ROLES[rol]} aceptó el veto.`); return null; }
+      if (tipo === "aceptar_veto") { rechazo(s, `${ROLES[rol]} aceptó el veto del Presidente.`); return null; }
       if (tipo === "superar") {
         const req = minimo(s, rol, true);
         if (req > s.monedas[rol]) return `Para ganarle al veto necesitas ${req}.`;
@@ -463,7 +530,7 @@ const Motor = (() => {
       for (const r in CUOTA_EXTRA) s.monedas[r] -= CUOTA_EXTRA[r];
       cuenta(s, "🏛️ Periodo extraordinario", Object.fromEntries(Object.entries(CUOTA_EXTRA).map(([r, v]) => [r, -v])));
       s.cuentas[s.cuentas.length - 1].extra = true;
-      s.extraHoy = true; s.resultadoPrevio = s.resultado;
+      s.extraHoy = true; s.resultadoPrevio = s.resultado; s.rechazosAntesExtra = s.rechazadas.length;
       s.ley = null; s.tramite = null; s.resultado = null; s.elegida = null;
       s.fase = "elegir";
       log(s, "🏛️ Periodo extraordinario: el Congreso se reúne para hacer otra ley hoy.");
@@ -487,5 +554,5 @@ const Motor = (() => {
     return "Ahora no se puede hacer eso.";
   }
 
-  return { nueva, accion, turno, general, minimo, animo, camaraInicial, costoApoyo, secundario, calidadDe, goteo, puedeExtra };
+  return { nueva, accion, turno, general, minimo, animo, camaraInicial, costoApoyo, secundario, calidadDe, goteo, puedeExtra, danoContra };
 })();
