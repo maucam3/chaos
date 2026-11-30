@@ -11,6 +11,16 @@ const CRISIS = 30;           // felicidad <= esto: se pierde
 const EJEMPLAR = 85, FELIZ = 70;
 const PROB_EVENTO = 50;      // % de días (desde el 2) con evento
 const PROB_PETICION = 35;    // % de días sin petición en que llega una
+const MAX_ABIERTOS = 5;      // problemas sin resolver que se pueden juntar
+const PROB_EXTRA = 20;       // % de días (desde el 2) en que llega un segundo problema
+const GOTEO = { 1: 1, 2: 1, 3: 2 };   // lo que baja cada día un problema sin resolver, según su nivel
+// Apoyo: cada cámara (y el Presidente al firmar) escoge cuánto apoyo pone.
+// costo = mínimo × factor. La ley sale con el promedio del apoyo de todos.
+const APOYO = {
+  1: { n: "Mínimo", factor: 1, mult: 1, calidad: "Básica" },
+  2: { n: "Buen apoyo", factor: 1.5, mult: 1.6, calidad: "Buena" },
+  3: { n: "Mucho apoyo", factor: 2, mult: 2.3, calidad: "Excelente" },
+};
 const DIFICULTAD = {
   facil:   { nombre: "Fácil", recarga: 1.3, texto: "Se recargan más monedas" },
   normal:  { nombre: "Normal", recarga: 1.0, texto: "Como está pensado" },
@@ -28,21 +38,32 @@ const Motor = (() => {
   const recortar = x => Math.max(0, Math.min(100, x));
   const general = s => { const v = Object.values(s.sectores); return Math.round(v.reduce((a, b) => a + b, 0) / v.length); };
   const minimo = (s, cam, doble = false) => { const b = s.ley.costo[cam]; return doble ? Math.ceil(b * 1.5) : b; };
+  const costoApoyo = (min, nivel) => Math.ceil(min * APOYO[nivel].factor);
   const log = (s, texto) => { s.bitacora.push({ dia: s.dia, texto }); s.bitacora = s.bitacora.slice(-60); };
   const azar = lista => lista[Math.floor(Math.random() * lista.length)];
   const animo = v => ANIMO.find(a => v >= a.min);
   const nombreSector = k => DATOS.sectores[k].icono + " " + DATOS.sectores[k].nombre;
+  const goteo = p => GOTEO[p.nivel];
+
+  // Efecto secundario posible de una ley: sale de la lista del sector que más ayuda,
+  // siempre el mismo para la misma ley (para que el aviso no cambie).
+  function secundario(ley) {
+    const principal = Object.entries(ley.efecto).sort((a, b) => b[1] - a[1])[0][0];
+    const lista = DATOS.secundarios[principal];
+    let n = 0; for (const c of ley.nombre) n = (n * 31 + c.charCodeAt(0)) % 9973;
+    return lista[n % lista.length];
+  }
 
   // opciones: problema (id fijo, lo usa el tutorial), dificultad, sinEventos
   function nueva(dias, nombres = {}, opciones = {}) {
     const s = {
-      version: 2, dias, dia: 0, fase: "inicio", fijo: opciones.problema || null,
+      version: 3, dias, dia: 0, fase: "inicio", fijo: opciones.problema || null,
       dificultad: DIFICULTAD[opciones.dificultad] ? opciones.dificultad : "normal", sinEventos: !!opciones.sinEventos,
       nombres: { pres: nombres.pres || "", dip: nombres.dip || "", sen: nombres.sen || "" },
       monedas: { ...MAXIMO },
       sectores: Object.fromEntries(Object.keys(DATOS.sectores).map(k => [k, INICIO_SECTOR])),
       recientes: [], eventosUsados: [], pendientes: [], peticion: null, ayer: null,
-      problema: null, evento: null, eventoRes: null, elegida: null, diario: [],
+      abiertos: [], nuevo: null, problema: null, evento: null, eventoRes: null, elegida: null, diario: [],
       ley: null, tramite: null, resultado: null, final: null,
       bitacora: [], historial: [], stats: { aprobadas: 0, fallidas: 0, peticiones: 0 },
     };
@@ -59,15 +80,16 @@ const Motor = (() => {
     return filas[0][0];
   }
 
-  // Escoge el problema del día. A veces es un desastre natural (con su nivel de destrucción);
-  // si no, un problema normal (leve sale más, grave sale menos). Evita los que salieron hace poco.
+  // Escoge el problema nuevo del día. A veces es un desastre natural (con su nivel de destrucción);
+  // si no, un problema normal (leve sale más, grave sale menos). Evita los recientes y los que siguen abiertos.
   function elegirProblema(s) {
     if (s.fijo) { const p = [...DATOS.problemas, ...DATOS.desastres].find(x => x.id === s.fijo); s.fijo = null; if (p) { s.recientes = [p.id]; return p; } }
+    const fuera = [...s.recientes, ...s.abiertos.map(p => p.id)];
     const desastre = Math.random() * 100 < DATOS.prob_desastre;
     const lista = desastre ? DATOS.desastres : DATOS.problemas;
     const nivel = sortear(desastre ? DATOS.destruccion : DATOS.niveles);
-    let opciones = lista.filter(p => String(p.nivel) === nivel && !s.recientes.includes(p.id));
-    if (!opciones.length) opciones = lista.filter(p => !s.recientes.includes(p.id));
+    let opciones = lista.filter(p => String(p.nivel) === nivel && !fuera.includes(p.id));
+    if (!opciones.length) opciones = lista.filter(p => !fuera.includes(p.id));
     const p = azar(opciones);
     s.recientes = [...s.recientes, p.id].slice(-5);
     return p;
@@ -83,6 +105,7 @@ const Motor = (() => {
     for (const [r, v] of Object.entries(monedas)) s.monedas[r] = Math.max(0, Math.min(MAXIMO[r], s.monedas[r] + v));
     return cambios;
   }
+  const sumar = (a, b) => { const c = { ...a }; for (const [k, v] of Object.entries(b || {})) c[k] = (c[k] || 0) + v; return c; };
 
   function nuevaPeticion(s) {
     const sectores = Object.keys(s.sectores);
@@ -133,22 +156,44 @@ const Motor = (() => {
       s.sectores[k] = recortar(s.sectores[k] - DESGASTE_DIARIO - a.extra);
       if (a.extra) d.push(`${a.ic} ${nombreSector(k)} está en ${a.n.toLowerCase()}: baja ${a.extra} extra cada día hasta que lo atiendan.`);
     }
-    // 4. Problema del día
-    const p = elegirProblema(s);
-    const danos = p.danos || { [p.sector]: DATOS.niveles[p.nivel].golpe };
-    const golpe = Object.values(danos).reduce((a, b) => a + b, 0);
-    s.problema = { ...p, danos, golpe };
-    for (const k in danos) s.sectores[k] = recortar(s.sectores[k] - danos[k]);
-    // 5. Petición de los ciudadanos (misión extra, sin castigo)
+    // 4. Los problemas que siguen sin resolver le siguen bajando a su sector
+    if (s.abiertos.length) {
+      for (const p of s.abiertos) s.sectores[p.sector] = recortar(s.sectores[p.sector] - goteo(p));
+      d.push("🔥 Siguen sin resolver: " + s.abiertos.map(p => `${p.icono} ${p.titulo} (${DATOS.sectores[p.sector].icono} −${goteo(p)})`).join(", ") + ".");
+    }
+    // 5. Problema nuevo del día (y a veces uno más)
+    const llegar = () => {
+      const p = elegirProblema(s);
+      const danos = p.danos || { [p.sector]: DATOS.niveles[p.nivel].golpe };
+      const golpe = Object.values(danos).reduce((a, b) => a + b, 0);
+      const nuevo = { ...p, danos, golpe, desde: s.dia };
+      s.abiertos.push(nuevo);
+      for (const k in danos) s.sectores[k] = recortar(s.sectores[k] - danos[k]);
+      const nivelTxt = p.desastre ? DATOS.destruccion[p.nivel].nombre : DATOS.niveles[p.nivel].nombre;
+      log(s, `Día ${s.dia}: ${p.desastre ? "🌪️ " : ""}${p.titulo} (${nivelTxt}). ` +
+        Object.entries(danos).map(([k, v]) => `${DATOS.sectores[k].nombre} −${v}`).join(", ") + ".");
+      return nuevo;
+    };
+    s.nuevo = llegar();
+    s.extra = null;
+    if (!s.sinEventos && s.dia >= 2 && Math.random() * 100 < PROB_EXTRA) {
+      s.extra = llegar();
+      d.push(`🚨 ¡Hoy llegaron 2 problemas! Solo pueden hacer una ley al día: escojan cuál atender.`);
+    }
+    while (s.abiertos.length > MAX_ABIERTOS) {
+      const viejo = s.abiertos.shift();
+      d.push(`😮‍💨 La gente se cansó de esperar y aprendió a vivir con «${viejo.titulo}». Ya no se puede resolver.`);
+    }
+    // 6. Petición de los ciudadanos (misión extra, sin castigo)
     if (s.peticion && s.dia > s.peticion.hasta) { d.push("📣 Se venció la petición. No pasa nada, pero se perdieron el premio."); s.peticion = null; }
     if (!s.peticion && !s.sinEventos && s.dia >= 2 && Math.random() * 100 < PROB_PETICION) {
       s.peticion = nuevaPeticion(s);
       d.push(`📣 Nueva petición: ${s.peticion.texto}. Tienen ${s.peticion.plazo}. Premio: ${s.peticion.premio.texto}.`);
       log(s, "📣 Petición: " + s.peticion.texto);
     }
-    // 6. Chisme del día
+    // 7. Chisme del día
     if (s.dia > 1) d.push("🗞️ " + azar(general(s) >= 55 ? DATOS.diario.chismes : DATOS.diario.chismesMal));
-    // 7. Evento con decisión
+    // 8. Evento con decisión
     s.evento = null; s.eventoRes = null;
     if (!s.sinEventos && s.dia >= 2 && Math.random() * 100 < PROB_EVENTO) {
       let libres = DATOS.eventos.filter(e => !s.eventosUsados.includes(e.id));
@@ -156,11 +201,9 @@ const Motor = (() => {
       s.evento = azar(libres); s.eventosUsados.push(s.evento.id);
     }
     s.diario = d;
+    s.problema = s.nuevo;
     s.ley = null; s.tramite = null; s.resultado = null; s.elegida = null;
     s.fase = "diario";
-    const nivelTxt = p.desastre ? DATOS.destruccion[p.nivel].nombre : DATOS.niveles[p.nivel].nombre;
-    log(s, `Día ${s.dia}: ${p.desastre ? "🌪️ " : ""}${p.titulo} (${nivelTxt}). ` +
-      Object.entries(danos).map(([k, v]) => `${DATOS.sectores[k].nombre} −${v}`).join(", ") + ".");
     revisarCrisis(s);
   }
 
@@ -194,29 +237,39 @@ const Motor = (() => {
     revisarCrisis(s);
   }
 
+  // Calidad = promedio del apoyo que puso cada quien (1 a 3), redondeado.
+  function calidadDe(t) {
+    const n = t.niveles.length ? Math.round(t.niveles.reduce((a, b) => a + b, 0) / t.niveles.length) : 1;
+    return APOYO[Math.min(3, Math.max(1, n))];
+  }
+
   function publicar(s) {
     const t = s.tramite;
-    const gastado = Object.values(t.gastado).reduce((a, b) => a + b, 0);
-    const minimos = Object.values(t.minimos).reduce((a, b) => a + b, 0) || 1;
-    const razon = gastado / minimos;
-    let calidad, mult;
-    if (razon >= 1.5) [calidad, mult] = ["Excelente", 2.5];
-    else if (razon >= 1.25) [calidad, mult] = ["Buena", 1.5];
-    else [calidad, mult] = ["Básica", 1.0];
-    if (t.modificada) mult += 0.25;
-    const cambios = {};
+    const ap = calidadDe(t);
+    const mult = ap.mult + (t.modificada ? 0.25 : 0);
+    let cambios = {};
     for (const [k, v] of Object.entries(s.ley.efecto)) {
       const d = v > 0 ? Math.round(v * mult) : v;   // lo malo no se multiplica
       s.sectores[k] = recortar(s.sectores[k] + d);
       cambios[k] = d;
     }
+    // Efecto secundario: puede pasar o no, según su probabilidad
+    const sec = secundario(s.ley);
+    let secRes = null;
+    if (Math.random() * 100 < sec.prob) {
+      const c = aplicar(s, sec.efecto);
+      cambios = sumar(cambios, c);
+      secRes = { texto: sec.texto, cambios: c };
+      log(s, `🎲 Efecto secundario: ${sec.texto}${texCambios(c)}`);
+    }
+    s.abiertos = s.abiertos.filter(p => p.id !== s.problema.id);   // problema resuelto
     s.stats.aprobadas += 1;
-    s.resultado = { ok: true, ley: s.ley.nombre, calidad, razon: Math.round(razon * 100) / 100, cambios };
-    s.resultado.premio = revisarPeticion(s, calidad);
-    s.ayer = { ok: true, ley: s.ley.nombre, calidad };
-    s.historial.push({ dia: s.dia, problema: s.problema.titulo, nivel: s.problema.nivel, desastre: !!s.problema.desastre, ley: s.ley.nombre, ok: true, calidad });
+    s.resultado = { ok: true, ley: s.ley.nombre, calidad: ap.calidad, cambios, secundario: secRes, sinSecundario: !secRes };
+    s.resultado.premio = revisarPeticion(s, ap.calidad);
+    s.ayer = { ok: true, ley: s.ley.nombre, calidad: ap.calidad };
+    s.historial.push({ dia: s.dia, problema: s.problema.titulo, nivel: s.problema.nivel, desastre: !!s.problema.desastre, ley: s.ley.nombre, ok: true, calidad: ap.calidad });
     s.fase = "resultado";
-    log(s, `${s.ley.nombre} ${s.ley.tipo === "senado" ? "aprobada por el Senado" : "publicada"}. Calidad: ${calidad}.`);
+    log(s, `${s.ley.nombre} ${s.ley.tipo === "senado" ? "aprobada por el Senado" : "publicada"}. Calidad: ${ap.calidad}.`);
     revisarCrisis(s);
   }
 
@@ -248,6 +301,15 @@ const Motor = (() => {
     return null;
   }
 
+  // Paga el apoyo elegido (1 a 3). Devuelve error o null.
+  function pagarApoyo(s, rol, nivel) {
+    if (!APOYO[nivel]) return "¿Cuánto apoyo?";
+    const costo = costoApoyo(minimo(s, rol), nivel);
+    if (costo > s.monedas[rol]) return "No te alcanza para ese apoyo.";
+    s.monedas[rol] -= costo; s.tramite.niveles.push(nivel);
+    return null;
+  }
+
   // Ejecuta una acción. Devuelve un texto de error o null si salió bien.
   function accion(s, rol, a) {
     const tipo = a.tipo, fase = s.fase;
@@ -268,10 +330,11 @@ const Motor = (() => {
     if (fase === "evento_res" && tipo === "continuar") { s.fase = "elegir"; return null; }
 
     if (fase === "elegir") {
-      if (tipo === "dejar") { fracaso(s, "nadie propuso una ley."); return null; }
+      if (tipo === "dejar") { s.problema = s.nuevo; s.ley = null; fracaso(s, "nadie propuso una ley."); return null; }
       if (tipo === "elegir") {
-        if (!s.problema.leyes[a.ley]) return "Ley inválida.";
-        s.elegida = a.ley; s.fase = "presentar"; return null;
+        const p = s.abiertos.find(x => x.id === (a.problema || s.nuevo.id));
+        if (!p || !p.leyes[a.ley]) return "Ley inválida.";
+        s.problema = p; s.elegida = a.ley; s.fase = "presentar"; return null;
       }
     }
 
@@ -284,7 +347,7 @@ const Motor = (() => {
         if (s.monedas[quien] < cuota) return `A ${ROLES[quien]} no le alcanza para presentarla.`;
         s.monedas[quien] -= cuota;
         s.ley = ley;
-        s.tramite = { propuso: quien, gastado: { dip: 0, sen: 0, pres: 0 }, minimos: { dip: 0, sen: 0, pres: 0 }, modificada: false };
+        s.tramite = { propuso: quien, niveles: [], modificada: false };
         const primera = camaraInicial(ley, quien, a.camara);
         s.tramite.primera = primera;
         if (ley.tipo === "senado") s.fase = "senado";
@@ -298,20 +361,24 @@ const Motor = (() => {
       const cam = camaraDeFase(s), t = s.tramite;
       if (rol !== cam) return "No es el turno de esta cámara.";
       if (tipo === "votar") {
-        const n = a.cantidad;
-        const req = fase === "cambios" ? Math.ceil(minimo(s, cam) / 2) : minimo(s, cam);
-        if (!Number.isInteger(n) || n < req) return `Necesitas al menos ${req} votos.`;
-        if (n > s.monedas[cam]) return "No tienes tantos.";
-        s.monedas[cam] -= n; t.gastado[cam] += n; t.minimos[cam] += req;
+        if (fase === "cambios") {           // aceptar los cambios cuesta la mitad del mínimo
+          const req = Math.ceil(minimo(s, cam) / 2);
+          if (req > s.monedas[cam]) return "No te alcanza.";
+          s.monedas[cam] -= req; s.fase = "firma";
+          log(s, `${ROLES[cam]} acepta los cambios.`);
+          return null;
+        }
+        const err = pagarApoyo(s, cam, a.nivel);
+        if (err) return err;
+        log(s, `${ROLES[cam]} la aprueba con ${APOYO[a.nivel].n.toLowerCase()}.`);
         if (fase === "senado") publicar(s);
-        else if (fase === "camara1") { s.fase = "camara2"; log(s, `${ROLES[cam]} la aprueba con ${n} votos.`); }
-        else { s.fase = "firma"; log(s, `${ROLES[cam]} la aprueba con ${n} votos.`); }
+        else s.fase = fase === "camara1" ? "camara2" : "firma";
         return null;
       }
       if (tipo === "cambiar" && fase === "camara2") {
         const req = minimo(s, cam);
         if (s.monedas[cam] < req) return `Necesitas ${req} para hacerle cambios.`;
-        s.monedas[cam] -= req; t.gastado[cam] += req; t.minimos[cam] += req; t.modificada = true;
+        s.monedas[cam] -= req; t.niveles.push(1); t.modificada = true;
         s.fase = "cambios";
         log(s, `${ROLES[cam]} le hace cambios; regresa a ${ROLES[t.primera]}.`);
         return null;
@@ -321,10 +388,8 @@ const Motor = (() => {
 
     if (fase === "firma" && rol === "pres") {
       if (tipo === "firmar") {
-        const n = a.cantidad, req = minimo(s, "pres");
-        if (!Number.isInteger(n) || n < req) return `Necesitas al menos ${req} de dinero.`;
-        if (n > s.monedas.pres) return "No te alcanza.";
-        s.monedas.pres -= n; s.tramite.gastado.pres += n; s.tramite.minimos.pres += req;
+        const err = pagarApoyo(s, "pres", a.nivel);
+        if (err) return err;
         log(s, `El Presidente firma la ley y la publica.`);
         publicar(s);
         return null;
@@ -342,12 +407,11 @@ const Motor = (() => {
       if (v[rol] != null) return "Esta cámara ya decidió.";
       if (tipo === "aceptar_veto") { fracaso(s, `${ROLES[rol]} aceptó el veto.`); return null; }
       if (tipo === "superar") {
-        const n = a.cantidad, req = minimo(s, rol, true);
-        if (!Number.isInteger(n) || n < req) return `Para ganarle al veto necesitas al menos ${req}.`;
-        if (n > s.monedas[rol]) return "No tienes tantos.";
-        s.monedas[rol] -= n; s.tramite.gastado[rol] += n; s.tramite.minimos[rol] += req; v[rol] = n;
-        log(s, `${ROLES[rol]} vota contra el veto con ${n}.`);
-        if (Object.values(v).every(x => x != null)) { log(s, "Le ganaron al veto: la ley se publica."); publicar(s); }
+        const req = minimo(s, rol, true);
+        if (req > s.monedas[rol]) return `Para ganarle al veto necesitas ${req}.`;
+        s.monedas[rol] -= req; v[rol] = req;
+        log(s, `${ROLES[rol]} vota contra el veto.`);
+        if (Object.values(v).every(x => x != null)) { log(s, "Le ganaron al veto: la ley se publica."); s.tramite.niveles.push(1); publicar(s); }
         return null;
       }
     }
@@ -360,5 +424,5 @@ const Motor = (() => {
     return "Ahora no se puede hacer eso.";
   }
 
-  return { nueva, accion, turno, general, minimo, animo, camaraInicial };
+  return { nueva, accion, turno, general, minimo, animo, camaraInicial, costoApoyo, secundario, calidadDe, goteo };
 })();

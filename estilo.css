@@ -234,3 +234,18 @@ body.con-globo #app { padding-bottom: 230px; }
 .sector.colapso { outline: 3px solid #6b1d1d; outline-offset: -3px; border-radius: 12px; background: rgba(107, 29, 29, .12); }
 .monedas { margin-bottom: 12px; } .monedas.una { grid-template-columns: 1fr; }
 .centro .efectos { justify-content: center; } .centro .efecto { font-size: 17px; padding: 3px 12px; }
+
+/* ---- apoyo, problemas abiertos y efectos secundarios (v12) ---- */
+.apoyos { display: grid; gap: 8px; margin: 8px 0; }
+.btn.apoyo { display: flex; flex-direction: column; align-items: stretch; text-align: left; gap: 2px; padding: 10px 14px; }
+.btn.apoyo.a1 { background: var(--papel); color: var(--tinta); }
+.btn.apoyo.a2 { background: #2f80c8; color: #fff; }
+.btn.apoyo.a3 { background: var(--f1); color: #fff; }
+.a-fila { display: flex; justify-content: space-between; align-items: center; font-size: 18px; }
+.a-costo { font-weight: 800; background: rgba(0, 0, 0, .18); border-radius: 999px; padding: 0 10px; }
+.a-det { font-size: 14px; font-weight: 600; opacity: .92; }
+.secundario { font-size: 13px; font-weight: 700; color: var(--suave); margin: 4px 0 8px; }
+.secundario.si { color: inherit; background: #fff3b0; color: #1d2a33; border: 2px solid var(--linea); border-radius: 12px; padding: 6px 10px; margin-top: 10px; }
+.goteo { margin-top: 4px; font-weight: 800; font-size: 14px; color: #b5541c; }
+.abiertos { border-color: #e2483d; }
+.abiertos .chips { flex-wrap: wrap; }

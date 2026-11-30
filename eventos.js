@@ -116,3 +116,38 @@ DATOS.diario = {
     "Se fue la luz en media ciudad y nadie sabe por qué.",
   ],
 };
+
+// Efectos secundarios de las leyes. Cada ley toma uno de la lista del sector que más ayuda.
+// prob: % de que pase al publicar la ley. El juego lo avisa antes de elegirla.
+DATOS.secundarios = {
+  ambiente: [
+    { texto: "Las empresas tienen que cumplir reglas nuevas y les cuesta más", prob: 35, efecto: { economia: -4 } },
+    { texto: "Llegan turistas a ver la ciudad más verde", prob: 30, efecto: { economia: 3 } },
+    { texto: "Con el aire más limpio, la gente se enferma menos", prob: 30, efecto: { salud: 3 } },
+  ],
+  economia: [
+    { texto: "Más fábricas y más camiones: más humo", prob: 35, efecto: { ambiente: -4 } },
+    { texto: "Con más trabajo, hay menos robos", prob: 30, efecto: { seguridad: 3 } },
+    { texto: "Todo sube un poco de precio", prob: 30, efecto: { salud: -2, educacion: -2 } },
+  ],
+  salud: [
+    { texto: "Se gasta tanto en hospitales que falta para escuelas", prob: 35, efecto: { educacion: -3 } },
+    { texto: "La gente sana trabaja mejor", prob: 30, efecto: { economia: 3 } },
+    { texto: "Las ambulancias nuevas tapan calles", prob: 25, efecto: { transporte: -3 } },
+  ],
+  educacion: [
+    { texto: "Más gente preparada consigue mejores trabajos", prob: 35, efecto: { economia: 3 } },
+    { texto: "Las obras en las escuelas cierran calles", prob: 30, efecto: { transporte: -3 } },
+    { texto: "Los chavos en la escuela ya no andan en la calle", prob: 25, efecto: { seguridad: 3 } },
+  ],
+  seguridad: [
+    { texto: "Hay tantos retenes que todos llegan tarde", prob: 35, efecto: { transporte: -3 } },
+    { texto: "Los negocios ya abren hasta más tarde", prob: 30, efecto: { economia: 3 } },
+    { texto: "La gente siente que la vigilan demasiado", prob: 25, efecto: { educacion: -2, salud: -1 } },
+  ],
+  transporte: [
+    { texto: "Las obras en las calles duran semanas", prob: 35, efecto: { economia: -3 } },
+    { texto: "Menos tráfico, menos humo", prob: 30, efecto: { ambiente: 3 } },
+    { texto: "La gente llega más rápido al trabajo", prob: 30, efecto: { economia: 2 } },
+  ],
+};

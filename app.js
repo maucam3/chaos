@@ -40,7 +40,7 @@ const h = (tag, props = {}, ...hijos) => {
 };
 
 function cargar() {
-  try { const e = JSON.parse(localStorage.getItem(CLAVE)); return e && e.version === 2 ? e : null; } catch { return null; }
+  try { const e = JSON.parse(localStorage.getItem(CLAVE)); return e && e.version === 3 ? e : null; } catch { return null; }
 }
 function guardar() { try { est ? localStorage.setItem(CLAVE, JSON.stringify(est)) : localStorage.removeItem(CLAVE); } catch {} }
 
@@ -53,6 +53,7 @@ function accion(rol, tipo, extra = {}) {
   const error = Motor.accion(est, rol, { tipo, ...extra });
   if (error) return aviso(error);
   borrador = {};
+  if (est.fase === "diario" && est.ui) est.ui.verProb = null;
   guardar(); pintar(); window.scrollTo(0, 0);
 }
 function ir(cambio) { cambio(); guardar(); pintar(); window.scrollTo(0, 0); }
@@ -116,11 +117,11 @@ function quienEsQuien() {
       h("div", { class: "pasos-dia" },
         [["📰", "Leen el diario: qué pasó en la ciudad."],
          ["⚡", "A veces pasa algo y un rol decide Sí o No."],
-         ["📜", "Todos eligen una ley y quién la presenta."],
+         ["📜", "Todos eligen qué problema atender, una ley y quién la presenta."],
          ["🗳️", "Las cámaras votan la ley."],
          ["✍️", "El Presidente la firma y se publica."]]
           .map(([i, t], n) => h("div", { class: "paso-dia" }, h("span", { class: "num-paso" }, n + 1), h("span", { class: "ic-paso" }, i), h("span", {}, t))))),
-    h("div", { class: "card consejo" }, "💡 Entre más gasten en una ley, mejor sale. Pero solo se recarga un poco cada día. ¡Racionen!"),
+    h("div", { class: "card consejo" }, "💡 Más apoyo = mejor ley, pero solo se recarga un poco cada día y a veces llegan 2 problemas. ¡Racionen!"),
     h("button", { class: "btn", onclick: () => ir(() => { est.ui.vioRoles = true; }) },
       est.dia > 1 || est.fase !== "diario" ? "Volver al juego" : "¡A jugar!"),
   ];
@@ -146,7 +147,7 @@ function caraFeliz(v) { return v >= 85 ? "🤩" : v >= 70 ? "😄" : v >= 50 ? "
 
 function barraTop(e) {
   const g = Motor.general(e);
-  const enojados = Object.values(e.sectores).filter(v => Motor.animo(v).extra).length;
+  const enojados = Object.values(e.sectores).filter(v => Motor.animo(v).extra).length + Math.max(0, e.abiertos.length - 1);
   return h("div", { class: "top" }, h("div", { class: "barra" },
     h("span", { class: "cara" }, caraFeliz(g)),
     h("div", { class: "feliz" },
@@ -230,39 +231,47 @@ function etiquetaNivel(nivel, desastre) {
 }
 const nombreNivel = (nivel, desastre) => desastre ? DATOS.destruccion[nivel].nombre : DATOS.niveles[nivel].nombre;
 
-function problema(e) {
-  const p = e.problema;
+function problema(p) {
   const danos = p.danos || { [p.sector]: p.golpe };
   return h("div", { class: "card problema-card" + (p.nivel == 3 ? " grave" : "") + (p.desastre ? " desastre" : "") }, h("div", { class: "problema" },
     h("div", { class: "ic" }, p.icono),
     h("div", {}, p.desastre ? h("div", { class: "aviso-desastre" }, "🌪️ ¡Desastre natural!") : null,
       etiquetaNivel(p.nivel, p.desastre),
       h("h2", { style: "margin-top:4px" }, p.titulo), h("div", { class: "chico" }, p.texto),
-      h("div", { class: "golpe-txt" }, Object.entries(danos).map(([k, v]) => h("span", { class: "dano" }, `${SECT[k].icono} ${SECT[k].nombre} −${v}`))))));
+      h("div", { class: "golpe-txt" }, Object.entries(danos).map(([k, v]) => h("span", { class: "dano" }, `${SECT[k].icono} ${SECT[k].nombre} −${v}`))),
+      p.desde && est.dia > p.desde ? h("div", { class: "goteo" }, `🔥 Sin resolver desde el día ${p.desde}: le baja ${SECT[p.sector].icono} −${GOTEO[p.nivel]} cada día`) : null)));
 }
 
-function nivelCalidad(n, min) { const r = min ? n / min : 1; return r >= 1.5 ? 3 : r >= 1.25 ? 2 : 1; }
-function selectorVotos(clave, min, max) {
-  if (borrador[clave] == null) borrador[clave] = Math.min(max, min);
-  const num = h("div", { class: "num" }, borrador[clave]);
-  const cal = h("div", { class: "calidad" });
-  const pintarCal = () => {
-    const nv = nivelCalidad(borrador[clave], min);
-    cal.replaceChildren(...[["Básica", 1, min], ["Buena", 2, Math.ceil(min * 1.25)], ["Excelente", 3, Math.ceil(min * 1.5)]].map(([t, i, desde]) =>
-      h("span", { class: (i === nv ? "on " : "") + "b" + i }, t, h("small", {}, desde <= max ? ` ${desde}+` : " ✖"))));
-  };
-  pintarCal();
-  const rango = h("input", { type: "range", min, max, value: borrador[clave], oninput: () => {
-    borrador[clave] = Number(rango.value); num.textContent = rango.value; pintarCal();
-  } });
-  return [h("div", { class: "votos" }, h("span", { class: "chico" }, `mín ${min}`), rango, num), cal,
-    h("div", { class: "chico", style: "margin:-6px 0 10px" }, "Más votos = mejor ley, pero quedan menos para mañana.")];
+const textoEfecto = (ef, mult = 1) => Object.entries(ef).map(([k, v]) => `${SECT[k].icono} ${v > 0 ? "+" + Math.round(v * mult) : v}`).join("  ");
+const textoSecundario = l => { const x = Motor.secundario(l);
+  return `🎲 ${x.prob} %: ${x.texto} (${textoEfecto(x.efecto)})`; };
+
+// Los 3 botones de apoyo: cuánto cuesta, cómo saldría la ley y cuánto te queda.
+function botonesApoyo(e, rol, tipo) {
+  const min = Motor.minimo(e, rol), tengo = e.monedas[rol];
+  const ic = ["", "✅", "👍", "💪"];
+  return h("div", { class: "apoyos" }, [1, 2, 3].map(n => {
+    const costo = Motor.costoApoyo(min, n), ap = APOYO[n], alcanza = costo <= tengo;
+    return h("button", { class: "btn apoyo a" + n, "data-nivel": n, disabled: !alcanza, onclick: () => accion(rol, tipo, { nivel: n }) },
+      h("span", { class: "a-fila" }, h("span", { class: "a-tit" }, `${ic[n]} ${ap.n}`), h("span", { class: "a-costo" }, `${ROL[rol].mic} ${costo}`)),
+      h("span", { class: "a-det" }, alcanza ? `${ap.calidad}: ${textoEfecto(e.ley.efecto, ap.mult)}` : "No te alcanza"),
+      alcanza ? h("span", { class: "a-det" }, `Te quedan ${tengo - costo} para mañana`) : null);
+  }));
+}
+
+function apoyoHastaAhora(e) {
+  const t = e.tramite;
+  if (!t || !t.niveles.length) return null;
+  const prom = Motor.calidadDe(t);
+  return h("div", { class: "chico", style: "margin:4px 0 8px" },
+    `La ley sale con el promedio del apoyo de todos. Hasta ahora va: ${prom.calidad}.`);
 }
 
 function leyActual(e) {
   const l = e.ley;
   return h("div", { class: "ley" + (l.tipo === "senado" ? " exclusiva" : "") },
     h("h3", {}, "📜 " + l.nombre), efectos(l.efecto),
+    h("div", { class: "secundario" }, textoSecundario(l)),
     e.tramite && e.tramite.modificada ? h("div", { class: "chico" }, "✏️ Tiene cambios: funciona 25 % mejor.") : null);
 }
 
@@ -282,8 +291,8 @@ function pantallaDiario(e) {
   return h("div", { class: "card diario" },
     h("div", { class: "diario-cab" }, h("span", {}, "📰 EL DIARIO DE LA CIUDAD"), h("span", {}, `Día ${e.dia}`)),
     e.diario.map(t => h("p", {}, t)),
-    h("div", { class: "hoy" }, h("span", { class: "ic" }, e.problema.icono),
-      h("div", {}, h("div", { class: "chico" }, e.problema.desastre ? "🌪️ Hoy llegó un desastre:" : "Hoy llegó un problema:"), h("b", {}, e.problema.titulo))),
+    [e.nuevo, e.extra].filter(Boolean).map(p => h("div", { class: "hoy" }, h("span", { class: "ic" }, p.icono),
+      h("div", {}, h("div", { class: "chico" }, p.desastre ? "🌪️ Hoy llegó un desastre:" : "Hoy llegó un problema:"), h("b", {}, p.titulo)))),
     e.evento ? h("div", { class: "chico", style: "margin-top:8px" }, `⚡ Además pasó algo: decide ${ROL[e.evento.quien].ic} ${ROL[e.evento.quien].n}.`) : null,
     h("button", { class: "btn", style: "margin-top:12px", onclick: () => accion(null, "continuar") }, "Continuar ➜"));
 }
@@ -313,15 +322,25 @@ function pantallaEventoRes(e) {
 }
 
 function pantallaElegir(e) {
-  return [problema(e),
+  let p = e.abiertos.find(x => x.id === e.ui.verProb) || e.abiertos.find(x => x.id === e.nuevo.id) || e.abiertos[e.abiertos.length - 1];
+  const varios = e.abiertos.length > 1;
+  return [
+    varios ? h("div", { class: "card abiertos" },
+      h("h3", {}, `🔥 Problemas sin resolver: ${e.abiertos.length}`),
+      h("div", { class: "chico", style: "margin-bottom:6px" }, "Solo pueden hacer una ley al día. Los que no atiendan le siguen bajando a su sector."),
+      h("div", { class: "chips" }, e.abiertos.slice().reverse().map(x =>
+        h("button", { class: "chip" + (x === p ? " si" : ""), onclick: () => ir(() => { est.ui.verProb = x.id; }) },
+          `${x.icono} ${x.titulo}${x.desde === e.dia ? " · nuevo" : ""}`)))) : null,
+    problema(p),
     h("div", { class: "card turno" },
       todos("📜 Elijan una ley"),
-      e.problema.leyes.map((l, i) => h("div", { class: "ley" + (l.tipo === "senado" ? " exclusiva" : "") },
+      p.leyes.map((l, i) => h("div", { class: "ley" + (l.tipo === "senado" ? " exclusiva" : "") },
         h("h3", {}, l.nombre), etiquetaTipo(l), h("p", {}, l.texto), efectos(l.efecto),
-        h("div", { class: "costos" }, "Para que pase: " + Object.entries(l.costo).filter(([, v]) => v > 0).map(([k, v]) => `${ROL[k].mic} ${v}`).join("  ")),
-        h("button", { class: "btn mini", onclick: () => accion(null, "elegir", { ley: i }) }, "👉 Elegir esta"))),
+        h("div", { class: "costos" }, "Mínimo para que pase: " + Object.entries(l.costo).filter(([, v]) => v > 0).map(([k, v]) => `${ROL[k].mic} ${v}`).join("  ")),
+        h("div", { class: "secundario" }, textoSecundario(l)),
+        h("button", { class: "btn mini", onclick: () => accion(null, "elegir", { problema: p.id, ley: i }) }, "👉 Elegir esta"))),
       h("button", { class: "btn blanco", style: "margin-top:12px", onclick: () => {
-        if (confirm("¿No hacer ninguna ley hoy? El problema va a empeorar.")) accion(null, "dejar");
+        if (confirm("¿No hacer ninguna ley hoy? Los problemas van a empeorar.")) accion(null, "dejar");
       } }, "No hacer ley hoy"))];
 }
 
@@ -353,44 +372,43 @@ function panelVotacion(e, cam) {
   const f = e.fase;
   const titulo = { camara1: "Te toca votar (1ª cámara)", camara2: "Te toca votar (2ª cámara)",
     cambios: "La otra cámara le hizo cambios", senado: "Te toca votar: solo el Senado decide" }[f];
-  const min = f === "cambios" ? Math.ceil(Motor.minimo(e, cam) / 2) : Motor.minimo(e, cam);
-  const tengo = e.monedas[cam];
+  const min = Motor.minimo(e, cam), tengo = e.monedas[cam];
   const cuerpo = [...cabeza(cam, titulo), leyActual(e), monedas(e, cam)];
-  if (tengo < min) cuerpo.push(h("p", {}, `Necesitas ${min} y solo tienes ${tengo}. No te alcanza.`),
-    h("button", { class: "btn rojo", onclick: () => accion(cam, "rechazar") }, "❌ Rechazar la ley"));
-  else {
-    const clave = f + cam;
-    cuerpo.push(h("div", { class: "chico" }, f === "cambios" ? "¿Aceptan los cambios? Cuesta la mitad." : "¿Cuántos votan a favor?"),
-      ...selectorVotos(clave, min, tengo),
+  if (f === "cambios") {
+    const req = Math.ceil(min / 2);
+    cuerpo.push(h("p", { class: "chico" }, "Le hicieron cambios: ahora funciona 25 % mejor. ¿Los aceptan? Cuesta la mitad del mínimo."),
       h("div", { class: "botones" },
-        h("button", { class: "btn", onclick: () => accion(cam, "votar", { cantidad: borrador[clave] }) }, "✅ Aprobar"),
-        f === "camara2" ? h("button", { class: "btn naranja", onclick: () => accion(cam, "cambiar") },
-          `✏️ Hacerle cambios (cuesta ${min})`) : null,
+        h("button", { class: "btn", disabled: req > tengo, onclick: () => accion(cam, "votar") }, `✅ Aceptar los cambios (${ROL[cam].mic} ${req})`),
         h("button", { class: "btn rojo", onclick: () => accion(cam, "rechazar") }, "❌ Rechazar")));
+    return h("div", { class: "card turno mio" }, cuerpo);
   }
+  cuerpo.push(h("div", { class: "chico" }, "¿Con cuánto apoyo la aprueban? Más apoyo = mejor ley, pero queda menos para mañana."),
+    apoyoHastaAhora(e), botonesApoyo(e, cam, "votar"));
+  if (tengo < min) cuerpo.push(h("p", {}, `Necesitas ${min} y solo tienes ${tengo}. No te alcanza.`));
+  cuerpo.push(h("div", { class: "botones", style: "margin-top:8px" },
+    f === "camara2" ? h("button", { class: "btn naranja", disabled: tengo < min, onclick: () => accion(cam, "cambiar") },
+      `✏️ Hacerle cambios (${ROL[cam].mic} ${min}, regresa a la otra cámara)`) : null,
+    h("button", { class: "btn rojo", onclick: () => accion(cam, "rechazar") }, "❌ Rechazar")));
   return h("div", { class: "card turno mio" }, cuerpo);
 }
 
 function panelFirma(e) {
   const min = Motor.minimo(e, "pres"), tengo = e.monedas.pres;
   const cuerpo = [...cabeza("pres", "¿Firmas la ley?"), leyActual(e), monedas(e, "pres"),
-    h("div", { class: "chico" }, "Si la firmas, se publica. Si pones veto, la regresas.")];
-  if (tengo >= min) cuerpo.push(...selectorVotos("firma", min, tengo),
-    h("button", { class: "btn azul", onclick: () => accion("pres", "firmar", { cantidad: borrador.firma }) }, "✍️ Firmar y publicar"));
-  else cuerpo.push(h("p", {}, `Necesitas ${min} de dinero y tienes ${tengo}. Solo puedes poner veto.`));
+    h("div", { class: "chico" }, "Si la firmas, se publica. ¿Con cuánto apoyo? Si pones veto, la regresas."),
+    apoyoHastaAhora(e), botonesApoyo(e, "pres", "firmar")];
+  if (tengo < min) cuerpo.push(h("p", {}, `Necesitas ${min} de dinero y tienes ${tengo}. Solo puedes poner veto.`));
   cuerpo.push(h("button", { class: "btn rojo", style: "margin-top:8px", onclick: () => accion("pres", "vetar") }, "✋ Poner veto"));
   return h("div", { class: "card turno mio" }, cuerpo);
 }
 
 function panelVeto(e, r) {
   const min = Motor.minimo(e, r, true), tengo = e.monedas[r];
-  const cuerpo = [...cabeza(r, "El Presidente puso veto"), leyActual(e), monedas(e, r),
-    h("div", { class: "chico" }, "Para ganarle, las DOS cámaras votan con más (2/3). Si una lo acepta, la ley no pasa.")];
-  if (tengo >= min) cuerpo.push(...selectorVotos("veto" + r, min, tengo),
-    h("button", { class: "btn naranja", onclick: () => accion(r, "superar", { cantidad: borrador["veto" + r] }) }, "💪 Votar contra el veto"));
-  else cuerpo.push(h("p", {}, `Necesitas ${min} y tienes ${tengo}.`));
-  cuerpo.push(h("button", { class: "btn blanco", style: "margin-top:8px", onclick: () => accion(r, "aceptar_veto") }, "Aceptar el veto"));
-  return h("div", { class: "card turno mio" }, cuerpo);
+  return h("div", { class: "card turno mio" }, ...cabeza(r, "El Presidente puso veto"), leyActual(e), monedas(e, r),
+    h("div", { class: "chico" }, "Para ganarle, las DOS cámaras tienen que votar con más (2/3). Si una lo acepta, la ley no pasa."),
+    h("div", { class: "botones", style: "margin-top:8px" },
+      h("button", { class: "btn naranja", disabled: min > tengo, onclick: () => accion(r, "superar") }, `💪 Votar contra el veto (${ROL[r].mic} ${min})`),
+      h("button", { class: "btn blanco", onclick: () => accion(r, "aceptar_veto") }, "Aceptar el veto")));
 }
 
 function pantallaResultado(e) {
@@ -401,6 +419,8 @@ function pantallaResultado(e) {
       h("h2", {}, r.ley || "Sin ley"),
       r.ok ? h("p", {}, "Calidad: ", h("b", {}, r.calidad)) : h("p", {}, r.motivo),
       efectos(r.cambios),
+      r.secundario ? h("div", { class: "secundario si" }, `🎲 Efecto secundario: ${r.secundario.texto}`, efectos(r.secundario.cambios)) : null,
+      r.ok && r.sinSecundario ? h("div", { class: "chico", style: "margin-top:4px" }, "🎲 Esta vez no hubo efecto secundario.") : null,
       r.premio ? h("div", { class: "premio" }, `📣 ¡Cumplieron la petición! Premio: ${r.premio}`) : null),
     ciudad(e, r.cambios),
     h("button", { class: "btn", onclick: () => accion(null, "siguiente") }, ultimo ? "🏁 Ver el final" : "☀️ Siguiente día")];
@@ -414,6 +434,8 @@ function pantallaCiudad(e) {
     ciudad(e),
     h("div", { class: "chico", style: "margin:-6px 0 12px" }, "😊 bien · 😟 molesto · 😡 protesta (baja 1 extra al día) · 💀 colapso (baja 2 extra)"),
     monedas(e),
+    e.abiertos.length ? h("div", { class: "card" }, h("h3", {}, "🔥 Problemas sin resolver"),
+      e.abiertos.map(x => h("p", { style: "margin:4px 0" }, `${x.icono} ${x.titulo} · baja ${SECT[x.sector].icono} −${GOTEO[x.nivel]} al día`))) : null,
     p ? h("div", { class: "card peticion" }, h("h3", {}, "📣 Petición"), h("p", {}, p.texto),
       h("div", { class: "chico" }, `Antes de que acabe el día ${p.hasta} · Premio: ${p.premio.texto}`)) : null,
     h("details", { class: "card bitacora" }, h("summary", {}, "📰 Qué ha pasado"),
