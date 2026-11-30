@@ -252,3 +252,20 @@ body.con-globo #app { padding-bottom: 230px; }
 
 /* ---- periodo extraordinario (v13) ---- */
 .card.extra { border-color: var(--f2); }
+
+/* ---- monedas en el diario y sectores afectados (v14) ---- */
+.cuentas { margin-top: 10px; border-top: 2px dashed var(--linea); padding-top: 8px; }
+.cuentas-tit, .afectados-tit { font-weight: 800; margin-bottom: 4px; }
+.cuenta { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; font-weight: 700; margin: 3px 0; text-align: left; }
+.cuenta .efectos { margin: 0; }
+.cuenta .efecto { font-size: 14px !important; padding: 1px 8px !important; }
+.cuenta.total { border-top: 1px solid var(--linea); padding-top: 4px; }
+.afectados-caja { margin-top: 10px; text-align: left; display: grid; gap: 8px; }
+.afectados { border-radius: 12px; padding: 8px 10px; border: 2px solid var(--linea); }
+.afectados.sube { background: #e6f6ea; color: #1d2a33; }
+.afectados.baja { background: #fde8e6; color: #1d2a33; }
+.afectado { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; font-size: 15px; margin: 2px 0; }
+.afectado .por { grid-column: 1 / -1; font-size: 12px; opacity: .75; margin-top: -2px; }
+.afectados.sube b { color: #1f7a45; } .afectados.baja b { color: #c0392b; }
+.cuenta .efecto.mas { background: #e6f6ea; color: #1f7a45; }
+.cuenta .efecto.menos { background: #fde8e6; color: #c0392b; }

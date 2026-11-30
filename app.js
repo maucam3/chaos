@@ -294,7 +294,44 @@ function pantallaDiario(e) {
     [e.nuevo, e.extra].filter(Boolean).map(p => h("div", { class: "hoy" }, h("span", { class: "ic" }, p.icono),
       h("div", {}, h("div", { class: "chico" }, p.desastre ? "🌪️ Hoy llegó un desastre:" : "Hoy llegó un problema:"), h("b", {}, p.titulo)))),
     e.evento ? h("div", { class: "chico", style: "margin-top:8px" }, `⚡ Además pasó algo: decide ${ROL[e.evento.quien].ic} ${ROL[e.evento.quien].n}.`) : null,
+    cuentaMonedas(e),
     h("button", { class: "btn", style: "margin-top:12px", onclick: () => accion(null, "continuar") }, "Continuar ➜"));
+}
+
+// En el diario: en qué se fueron o de dónde llegaron las monedas.
+function cuentaMonedas(e) {
+  if (e.dia < 2 || !e.resumenAyer) return null;
+  const fila = c => h("div", { class: "cuenta" }, h("span", {}, c.txt), efectos(null, c.m));
+  const ayer = e.resumenAyer.cuentas, hoy = e.monedasHoy || [];
+  return h("div", { class: "cuentas" },
+    h("div", { class: "cuentas-tit" }, "🪙 Monedas"),
+    ...(ayer.length ? [h("div", { class: "chico" }, "Ayer:"), ...ayer.map(fila)] : []),
+    ...(hoy.length ? [h("div", { class: "chico" }, "Hoy:"), ...hoy.map(fila)] : []),
+    h("div", { class: "cuenta total" }, h("span", {}, "Ahora tienen"),
+      h("span", {}, ORDEN_ROLES.map(r => `${ROL[r].mic} ${e.monedas[r]}`).join("  "))));
+}
+
+// Lista clara de qué sectores subieron y cuáles bajaron, y por qué.
+function sectoresAfectados(r) {
+  const filas = [];
+  const agregar = (cambios, por) => Object.entries(cambios || {}).forEach(([k, v]) => { if (v) filas.push({ k, v, por }); });
+  agregar(r.base, "por la ley");
+  agregar(r.falla, "porque la ley no pasó");
+  agregar(r.secundario && r.secundario.cambios, "efecto secundario");
+  agregar(r.premioCambios, "premio de la petición");
+  const lista = (titulo, cls, xs) => h("div", { class: "afectados " + cls },
+    h("div", { class: "afectados-tit" }, titulo),
+    xs.length ? xs.map(f => h("div", { class: "afectado" },
+      h("span", {}, `${SECT[f.k].icono} ${SECT[f.k].nombre}`),
+      h("b", {}, `${f.v > 0 ? "+" : ""}${f.v}`), h("span", { class: "por" }, f.por)))
+      : h("div", { class: "chico" }, "Ninguno"));
+  return h("div", { class: "afectados-caja" },
+    lista("📈 Subieron", "sube", filas.filter(f => f.v > 0)),
+    lista("📉 Bajaron", "baja", filas.filter(f => f.v < 0)),
+    r.gasto && Object.values(r.gasto).some(v => v)
+      ? h("div", { class: "cuenta" }, h("span", {}, r.ok ? "🪙 La ley les costó" : "🪙 Gastaron"), efectos(null, r.gasto)) : null,
+    r.premioMonedas && Object.values(r.premioMonedas).some(v => v)
+      ? h("div", { class: "cuenta" }, h("span", {}, "📣 Premio"), efectos(null, r.premioMonedas)) : null);
 }
 
 function pantallaEvento(e) {
@@ -317,6 +354,7 @@ function pantallaEventoRes(e) {
     h("h2", {}, `${ev.titulo}: ${r.si ? "Sí" : "No"}`),
     h("p", {}, r.texto),
     efectos(r.cambios, r.monedas),
+    Object.values(r.monedas || {}).some(v => v) ? null : h("div", { class: "chico" }, "🪙 No cambió ninguna moneda."),
     r.despues ? h("div", { class: "chico", style: "margin-top:6px" }, "⏳ Esto todavía no termina…") : null,
     h("button", { class: "btn", style: "margin-top:12px", onclick: () => accion(null, "continuar") }, "Continuar ➜"));
 }
@@ -419,10 +457,10 @@ function pantallaResultado(e) {
       h("div", { class: "sello " + (r.ok ? "ok" : "no") }, r.ok ? (r.tipo === "senado" ? "APROBADA" : "PUBLICADA") : "NO PASÓ"),
       h("h2", {}, r.ley || "Sin ley"),
       r.ok ? h("p", {}, "Calidad: ", h("b", {}, r.calidad)) : h("p", {}, r.motivo),
-      efectos(r.cambios),
-      r.secundario ? h("div", { class: "secundario si" }, `🎲 Efecto secundario: ${r.secundario.texto}`, efectos(r.secundario.cambios)) : null,
+      r.secundario ? h("div", { class: "secundario si" }, `🎲 Efecto secundario: ${r.secundario.texto}`) : null,
       r.ok && r.sinSecundario ? h("div", { class: "chico", style: "margin-top:4px" }, "🎲 Esta vez no hubo efecto secundario.") : null,
-      r.premio ? h("div", { class: "premio" }, `📣 ¡Cumplieron la petición! Premio: ${r.premio}`) : null),
+      r.premio ? h("div", { class: "premio" }, `📣 ¡Cumplieron la petición! Premio: ${r.premio}`) : null,
+      sectoresAfectados(r)),
     ciudad(e, r.cambios),
     tarjetaExtra(e),
     h("button", { class: "btn", onclick: () => accion(null, "siguiente") }, ultimo ? "🏁 Ver el final" : "☀️ Siguiente día")];

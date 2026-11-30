@@ -98,15 +98,24 @@ const Motor = (() => {
   }
 
   // Aplica cambios a sectores ("todos" = a cada uno) y monedas. Devuelve lo que cambió.
-  function aplicar(s, efecto = {}, monedas = {}) {
+  function aplicar(s, efecto = {}, monedas = {}, out = null) {
     const cambios = {};
     for (const [k, v] of Object.entries(efecto)) {
       const lista = k === "todos" ? Object.keys(s.sectores) : [k];
       for (const x of lista) { s.sectores[x] = recortar(s.sectores[x] + v); cambios[x] = (cambios[x] || 0) + v; }
     }
-    for (const [r, v] of Object.entries(monedas)) s.monedas[r] = Math.max(0, Math.min(MAXIMO[r], s.monedas[r] + v));
+    for (const [r, v] of Object.entries(monedas)) {
+      const antes = s.monedas[r];
+      s.monedas[r] = Math.max(0, Math.min(MAXIMO[r], s.monedas[r] + v));
+      if (out) out[r] = (out[r] || 0) + s.monedas[r] - antes;
+    }
     return cambios;
   }
+  // Diferencia de monedas entre dos momentos.
+  const resta = (antes, ahora) => Object.fromEntries(Object.keys(ahora).map(r => [r, ahora[r] - ((antes || {})[r] ?? ahora[r])]));
+  const hayAlgo = m => Object.values(m || {}).some(v => v);
+  // Anota un movimiento de monedas del día (para el diario de mañana).
+  function cuenta(s, txt, m) { if (hayAlgo(m)) (s.cuentas = s.cuentas || []).push({ txt, m }); }
   const sumar = (a, b) => { const c = { ...a }; for (const [k, v] of Object.entries(b || {})) c[k] = (c[k] || 0) + v; return c; };
 
   function nuevaPeticion(s) {
@@ -132,23 +141,29 @@ const Motor = (() => {
       : p.tipo === "excelente" ? calidad === "Excelente"
       : !!(calidad && s.ley && s.ley.efecto[p.sector] > 0);
     if (!ok) return null;
-    aplicar(s, p.premio.efecto, p.premio.monedas);
+    const m = {};
+    const cambios = aplicar(s, p.premio.efecto, p.premio.monedas, m);
+    cuenta(s, "📣 Premio de la petición", m);
     s.peticion = null; s.stats.peticiones += 1;
     log(s, `📣 ¡Petición cumplida! Premio: ${p.premio.texto}.`);
-    return p.premio.texto;
+    return { texto: p.premio.texto, cambios, monedas: m };
   }
 
   function empezarDia(s) {
     s.dia += 1;
     const d = [];
+    s.monedasHoy = s.recargaHoy ? [{ txt: "☀️ Recarga del día", m: s.recargaHoy }] : [];
+    s.recargaHoy = null;
     // 1. Cómo les fue ayer
     if (s.dia === 1) d.push("Primer día de su gobierno. Toda la ciudad está viendo qué van a hacer.");
     else if (s.ayer && s.ayer.ok) d.push(`Ayer se publicó «${s.ayer.ley}» (${s.ayer.calidad}). ${azar(DATOS.diario.bien)}`);
     else if (s.ayer) d.push(`Ayer no pasó ninguna ley. ${azar(DATOS.diario.mal)}`);
     // 2. Consecuencias de decisiones de otros días
     for (const p of s.pendientes.filter(p => p.dia === s.dia)) {
-      const c = aplicar(s, p.efecto, p.monedas);
-      d.push("⏰ " + p.texto + texCambios(c));
+      const m = {};
+      const c = aplicar(s, p.efecto, p.monedas, m);
+      if (hayAlgo(m)) s.monedasHoy.push({ txt: "⏰ Consecuencia de una decisión", m });
+      d.push("⏰ " + p.texto + texCambios(c, m));
       log(s, "⏰ " + p.texto);
     }
     s.pendientes = s.pendientes.filter(p => p.dia > s.dia);
@@ -204,14 +219,16 @@ const Motor = (() => {
     }
     s.diario = d;
     s.problema = s.nuevo;
-    s.extraHoy = false; s.resultadoPrevio = null;
+    s.extraHoy = false; s.resultadoPrevio = null; s.antesLey = null;
+    s.cuentas = []; s.inicioDia = { ...s.monedas };
     s.ley = null; s.tramite = null; s.resultado = null; s.elegida = null;
     s.fase = "diario";
     revisarCrisis(s);
   }
 
-  function texCambios(c) {
-    const t = Object.entries(c).filter(([, v]) => v).map(([k, v]) => `${DATOS.sectores[k].icono} ${v > 0 ? "+" : ""}${v}`).join(" ");
+  function texCambios(c, m = {}) {
+    const t = [...Object.entries(c).filter(([, v]) => v).map(([k, v]) => `${DATOS.sectores[k].icono} ${v > 0 ? "+" : ""}${v}`),
+      ...Object.entries(m).filter(([, v]) => v).map(([r, v]) => `${{ pres: "💵", dip: "👥", sen: "🎩" }[r]} ${v > 0 ? "+" : ""}${v}`)].join(" ");
     return t ? ` (${t})` : "";
   }
 
@@ -232,7 +249,8 @@ const Motor = (() => {
     const p = s.problema;
     s.sectores[p.sector] = recortar(s.sectores[p.sector] - CASTIGO_FALLA);
     s.stats.fallidas += 1;
-    s.resultado = { ok: false, motivo, ley: s.ley && s.ley.nombre, cambios: { [p.sector]: -CASTIGO_FALLA } };
+    s.resultado = { ok: false, motivo, ley: s.ley && s.ley.nombre, cambios: { [p.sector]: -CASTIGO_FALLA },
+      falla: { [p.sector]: -CASTIGO_FALLA }, gasto: s.antesLey ? resta(s.antesLey, s.monedas) : {} };
     s.ayer = { ok: false };
     s.historial.push({ dia: s.dia, problema: p.titulo, nivel: p.nivel, desastre: !!p.desastre, ley: s.ley && s.ley.nombre, ok: false });
     s.fase = "resultado";
@@ -256,6 +274,8 @@ const Motor = (() => {
       s.sectores[k] = recortar(s.sectores[k] + d);
       cambios[k] = d;
     }
+    const base = { ...cambios };
+    const gasto = s.antesLey ? resta(s.antesLey, s.monedas) : {};
     // Efecto secundario: puede pasar o no, según su probabilidad
     const sec = secundario(s.ley);
     let secRes = null;
@@ -267,8 +287,10 @@ const Motor = (() => {
     }
     s.abiertos = s.abiertos.filter(p => p.id !== s.problema.id);   // problema resuelto
     s.stats.aprobadas += 1;
-    s.resultado = { ok: true, ley: s.ley.nombre, tipo: s.ley.tipo, calidad: ap.calidad, cambios, secundario: secRes, sinSecundario: !secRes };
-    s.resultado.premio = revisarPeticion(s, ap.calidad);
+    s.resultado = { ok: true, ley: s.ley.nombre, tipo: s.ley.tipo, calidad: ap.calidad, cambios, base, gasto, secundario: secRes, sinSecundario: !secRes };
+    const pr = revisarPeticion(s, ap.calidad);
+    if (pr) { s.resultado.premio = pr.texto; s.resultado.premioCambios = pr.cambios; s.resultado.premioMonedas = pr.monedas;
+      s.resultado.cambios = sumar(s.resultado.cambios, pr.cambios); }
     s.ayer = { ok: true, ley: s.ley.nombre, calidad: ap.calidad };
     s.historial.push({ dia: s.dia, problema: s.problema.titulo, nivel: s.problema.nivel, desastre: !!s.problema.desastre, ley: s.ley.nombre, ok: true, calidad: ap.calidad });
     s.fase = "resultado";
@@ -331,9 +353,11 @@ const Motor = (() => {
     if (fase === "evento" && tipo === "decidir") {
       if (rol !== s.evento.quien) return "Este evento no te toca.";
       const op = a.si ? s.evento.si : s.evento.no;
-      const cambios = aplicar(s, op.efecto, op.monedas);
+      const m = {};
+      const cambios = aplicar(s, op.efecto, op.monedas, m);
+      cuenta(s, `${s.evento.icono} Decisión: ${s.evento.titulo} (${a.si ? "Sí" : "No"})`, m);
       if (op.despues) s.pendientes.push({ dia: s.dia + op.despues.dias, texto: op.despues.texto, efecto: op.despues.efecto || {}, monedas: op.despues.monedas || {} });
-      s.eventoRes = { si: !!a.si, texto: op.texto, cambios, monedas: op.monedas || {}, despues: !!op.despues };
+      s.eventoRes = { si: !!a.si, texto: op.texto, cambios, monedas: m, despues: !!op.despues };
       log(s, `${s.evento.icono} ${s.evento.titulo}: ${a.si ? "Sí" : "No"}. ${op.texto}`);
       s.fase = "evento_res";
       revisarCrisis(s);
@@ -344,13 +368,14 @@ const Motor = (() => {
     if (fase === "elegir") {
       if (tipo === "dejar" && s.extraHoy) {   // en periodo extraordinario: terminar el día sin otra ley
         for (const r in CUOTA_EXTRA) s.monedas[r] += CUOTA_EXTRA[r];   // no hubo sesión: se regresa la cuota
+        s.cuentas = (s.cuentas || []).filter(c => !c.extra);
         s.resultado = s.resultadoPrevio; s.fase = "resultado"; return null;
       }
-      if (tipo === "dejar") { s.problema = s.nuevo; s.ley = null; fracaso(s, "nadie propuso una ley."); return null; }
+      if (tipo === "dejar") { s.problema = s.nuevo; s.ley = null; s.antesLey = null; fracaso(s, "nadie propuso una ley."); return null; }
       if (tipo === "elegir") {
         const p = s.abiertos.find(x => x.id === (a.problema || s.nuevo.id));
         if (!p || !p.leyes[a.ley]) return "Ley inválida.";
-        s.problema = p; s.elegida = a.ley; s.fase = "presentar"; return null;
+        s.problema = p; s.elegida = a.ley; s.antesLey = { ...s.monedas }; s.fase = "presentar"; return null;
       }
     }
 
@@ -436,6 +461,8 @@ const Motor = (() => {
       const e = puedeExtra(s);
       if (e !== true) return e;
       for (const r in CUOTA_EXTRA) s.monedas[r] -= CUOTA_EXTRA[r];
+      cuenta(s, "🏛️ Periodo extraordinario", Object.fromEntries(Object.entries(CUOTA_EXTRA).map(([r, v]) => [r, -v])));
+      s.cuentas[s.cuentas.length - 1].extra = true;
       s.extraHoy = true; s.resultadoPrevio = s.resultado;
       s.ley = null; s.tramite = null; s.resultado = null; s.elegida = null;
       s.fase = "elegir";
@@ -445,7 +472,16 @@ const Motor = (() => {
 
     if (tipo === "siguiente" && fase === "resultado") {
       if (s.dia >= s.dias) terminar(s);
-      else { recargar(s); empezarDia(s); }
+      else {
+        const fin = { ...s.monedas };
+        const otras = {};
+        for (const c of s.cuentas || []) for (const r in c.m) otras[r] = (otras[r] || 0) + c.m[r];
+        const leyes = Object.fromEntries(Object.entries(resta(s.inicioDia, fin)).map(([r, v]) => [r, v - (otras[r] || 0)]));
+        s.resumenAyer = { cuentas: [...(s.cuentas || []), ...(hayAlgo(leyes) ? [{ txt: "📜 Lo que gastaron en leyes", m: leyes }] : [])] };
+        recargar(s);
+        s.recargaHoy = resta(fin, s.monedas);
+        empezarDia(s);
+      }
       return null;
     }
     return "Ahora no se puede hacer eso.";
